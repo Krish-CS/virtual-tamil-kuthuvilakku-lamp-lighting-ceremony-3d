@@ -4,6 +4,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import brandLogoUrl from 'virtual:krish-logo';
 
 import { CeremonyAudio } from './audio/ceremonyAudio.js';
 import { createCeremonialCandle } from './scene/candleAndFlame.js';
@@ -13,27 +14,47 @@ import { loadSareeWoman } from './scene/sareeSystem.js';
 import { CharacterAnimator } from './scene/characterAnimator.js';
 
 const canvas = document.getElementById('webgl-canvas');
-const welcomeOverlay = document.getElementById('welcome-overlay');
-const btnStart = document.getElementById('btn-start');
+const ceremonyLoader = document.getElementById('ceremony-loader');
+const loaderStatusEl = document.getElementById('loader-status');
+const loaderProgressBar = document.getElementById('loader-progress-bar');
+const loaderPercentEl = document.getElementById('loader-percent');
 const btnAudio = document.getElementById('btn-audio');
 const btnAudioLabel = document.getElementById('btn-audio-label');
 const btnReplay = document.getElementById('btn-replay');
 const interactionHud = document.getElementById('interaction-hud');
-const promptPill = document.getElementById('prompt-pill');
-const promptText = document.getElementById('prompt-text');
-const lampProgress = document.getElementById('lamp-progress');
-const wicksCountEl = document.getElementById('wicks-count');
-const wickDots = Array.from(document.querySelectorAll('.wick-dot'));
 const btnGrabCandle = document.getElementById('btn-grab-candle');
-const captionBox = document.getElementById('caption-box');
-const captionText = document.getElementById('caption-text');
-const celebrationBanner = document.getElementById('celebration-banner');
 
-// Post-processed ACES Filmic WebGL renderer with golden UnrealBloomPass
-const pixelRatio = Math.min(window.devicePixelRatio, 1.5);
+// Automatically wire Krish CS logo image if placed inside public/assets/logo/
+function initBrandLogoSlots() {
+  if (!brandLogoUrl) return;
+  document.querySelectorAll('[data-logo-slot]').forEach((slot) => {
+    const img = slot.querySelector('.krish-logo-img');
+    const fallback = slot.querySelector('.krish-logo-fallback');
+    if (img) {
+      img.src = brandLogoUrl;
+      img.hidden = false;
+      slot.classList.add('krish-logo-frame--has-image');
+      slot.parentElement?.classList.add('has-brand-logo');
+      if (fallback) fallback.remove();
+    }
+  });
+}
+initBrandLogoSlots();
+
+// Adaptive hardware tier: keep mobile & coarse-touch viewports fast (capped DPR, direct render pass)
+const isMobileDevice =
+  /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+  (window.matchMedia?.('(pointer: coarse)')?.matches && window.innerWidth < 1024) ||
+  Math.min(window.innerWidth, window.innerHeight) < 768;
+
+let usePostBloom = !isMobileDevice;
+const getPixelRatio = () =>
+  isMobileDevice ? Math.min(window.devicePixelRatio || 1, 1.0) : Math.min(window.devicePixelRatio || 1, 1.25);
+
+let pixelRatio = getPixelRatio();
 const renderer = new THREE.WebGLRenderer({
   canvas,
-  antialias: true,
+  antialias: !isMobileDevice,
   powerPreference: 'high-performance',
 });
 renderer.setPixelRatio(pixelRatio);
@@ -46,7 +67,6 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color('#2b1a12');
 scene.fog = new THREE.FogExp2('#2b1a12', 0.014);
 
-// Balanced warm temple environment reflection map (burnished 24k brass highlights + zero blackish dead zones!)
 function createWarmBrassEnvMap() {
   const c = document.createElement('canvas');
   c.width = 256;
@@ -81,7 +101,6 @@ const camera = new THREE.PerspectiveCamera(
 );
 camera.position.set(0.12, 1.50, 3.05);
 
-// Balanced 360-degree temple illumination so rotating reveals organized warm stone & gleaming brass everywhere
 const hemiLight = new THREE.HemisphereLight(0xfff0cc, 0x8f5630, 1.15);
 scene.add(hemiLight);
 
@@ -111,9 +130,9 @@ composer.setSize(window.innerWidth, window.innerHeight);
 const renderPass = new RenderPass(scene, camera);
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.26,
-  0.56,
-  0.86
+  0.30,
+  0.58,
+  0.74
 );
 bloomPass.bloomTintColors = [
   new THREE.Vector3(1.0, 0.98, 0.93),
@@ -127,71 +146,6 @@ const outputPass = new OutputPass();
 composer.addPass(renderPass);
 composer.addPass(bloomPass);
 composer.addPass(outputPass);
-
-// Scene assemblies (load Temple Hall, Kuthu Vilakku, & Saree Host in parallel)
-const DEFAULT_LAMP_POS = new THREE.Vector3(0, 0.012, -0.35);
-const DEFAULT_STAND_POS = new THREE.Vector3(-1.45, 0.72, 0.45);
-let hall = null;
-let kuthuVilakku = null;
-
-const candle = createCeremonialCandle();
-candle.root.position.copy(DEFAULT_STAND_POS);
-candle.root.visible = true;
-scene.add(candle.root);
-
-// Invisible touch/click target sphere centered on the held candle for effortless grabbing
-const candleGrabSphere = new THREE.Mesh(
-  new THREE.SphereGeometry(0.16, 12, 10),
-  new THREE.MeshBasicMaterial({ visible: false })
-);
-candleGrabSphere.position.set(0, 0.08, 0);
-candle.root.add(candleGrabSphere);
-
-const hallPromise = createInauguralHall().then((h) => {
-  hall = h;
-  scene.add(hall.root);
-  if (currentPhase === PHASE.PRE_START || currentPhase === PHASE.WELCOME) {
-    candle.root.position.copy(hall.candleMountPosition || DEFAULT_STAND_POS);
-    candle.root.rotation.set(0, 0, 0);
-    candle.root.visible = true;
-  }
-  return h;
-});
-
-const kuthuPromise = createKuthuVilakku().then((kv) => {
-  kuthuVilakku = kv;
-  kuthuVilakku.root.position.copy(DEFAULT_LAMP_POS);
-  scene.add(kuthuVilakku.root);
-  return kv;
-});
-
-const audio = new CeremonyAudio();
-
-let woman = null;
-let animator = null;
-let womanPromise = null;
-
-function ensureWomanLoaded() {
-  if (!womanPromise) {
-    womanPromise = loadSareeWoman()
-      .then((loaded) => {
-        woman = loaded;
-        woman.model.position.set(-0.34, 0, 0.42);
-        woman.model.rotation.y = 0.22;
-        scene.add(woman.model);
-        animator = new CharacterAnimator(woman);
-        animator.update(0, 0.016, 'WELCOME', 0, 0);
-        return loaded;
-      })
-      .catch((err) => {
-        console.error('Character model failed to load:', err);
-        return null;
-      });
-  }
-  return womanPromise;
-}
-
-ensureWomanLoaded();
 
 const PHASE = {
   PRE_START: 'PRE_START',
@@ -212,6 +166,153 @@ let pendingCelebrationTimer = null;
 let candlePullbackUntil = 0;
 let walkCycle = 0;
 let pickedUpCandle = false;
+
+const DEFAULT_LAMP_POS = new THREE.Vector3(0, 0.012, -0.35);
+const DEFAULT_STAND_POS = new THREE.Vector3(-1.45, 0.72, 0.45);
+let hall = null;
+let kuthuVilakku = null;
+
+const candle = createCeremonialCandle();
+candle.root.position.copy(DEFAULT_STAND_POS);
+candle.root.visible = true;
+scene.add(candle.root);
+
+const candleGrabSphere = new THREE.Mesh(
+  new THREE.SphereGeometry(0.16, 12, 10),
+  new THREE.MeshBasicMaterial({ visible: false })
+);
+candleGrabSphere.position.set(0, 0.08, 0);
+candle.root.add(candleGrabSphere);
+
+// Track weighted load progress across Kuthu Vilakku (0.06), Temple Hall (0.40), Saree Host (0.54)
+const loadProgress = { lamp: 0, hall: 0, host: 0 };
+let loaderDismissed = false;
+
+function updateLoaderUI(statusText) {
+  if (loaderDismissed) return;
+  const weighted =
+    loadProgress.lamp * 0.06 +
+    loadProgress.hall * 0.40 +
+    loadProgress.host * 0.54;
+  const pct = Math.max(5, Math.min(99, Math.round(weighted * 92 + 5)));
+  if (loaderProgressBar) loaderProgressBar.value = pct;
+  if (loaderPercentEl) loaderPercentEl.textContent = `${pct}%`;
+  if (statusText && loaderStatusEl) loaderStatusEl.textContent = statusText;
+}
+
+const kuthuPromise = createKuthuVilakku((frac) => {
+  loadProgress.lamp = frac;
+  updateLoaderUI('Inauguration is beginning…');
+}).then((kv) => {
+  kuthuVilakku = kv;
+  kuthuVilakku.root.position.copy(DEFAULT_LAMP_POS);
+  scene.add(kuthuVilakku.root);
+  loadProgress.lamp = 1;
+  updateLoaderUI();
+  return kv;
+});
+
+const hallPromise = createInauguralHall(
+  (frac) => {
+    loadProgress.hall = frac;
+    updateLoaderUI('Inauguration is beginning…');
+  },
+  { isMobile: isMobileDevice }
+).then((h) => {
+  hall = h;
+  scene.add(hall.root);
+  if (currentPhase === PHASE.PRE_START || currentPhase === PHASE.WELCOME) {
+    candle.root.position.copy(hall.candleMountPosition || DEFAULT_STAND_POS);
+    candle.root.rotation.set(0, 0, 0);
+    candle.root.visible = true;
+  }
+  loadProgress.hall = 1;
+  updateLoaderUI();
+  return h;
+});
+
+const audio = new CeremonyAudio();
+
+let woman = null;
+let animator = null;
+let womanPromise = null;
+
+function ensureWomanLoaded() {
+  if (!womanPromise) {
+    womanPromise = loadSareeWoman((pct) => {
+      loadProgress.host = pct / 100;
+      updateLoaderUI('Inauguration is beginning…');
+    })
+      .then((loaded) => {
+        woman = loaded;
+        woman.model.position.set(-0.34, 0, 0.42);
+        woman.model.rotation.y = 0.22;
+        scene.add(woman.model);
+        animator = new CharacterAnimator(woman);
+        animator.update(0, 0.016, 'WELCOME', 0, 0);
+        loadProgress.host = 1;
+        updateLoaderUI();
+        return loaded;
+      })
+      .catch((err) => {
+        console.error('Character model failed to load:', err);
+        return null;
+      });
+  }
+  return womanPromise;
+}
+
+const allAssetsPromise = Promise.all([
+  kuthuPromise,
+  hallPromise,
+  ensureWomanLoaded(),
+]).then(async () => {
+  if (loaderStatusEl) loaderStatusEl.textContent = 'Preparing lighting & sacred stage…';
+  if (loaderProgressBar) loaderProgressBar.value = 98;
+  if (loaderPercentEl) loaderPercentEl.textContent = '98%';
+
+  // Pre-warm hidden flame shaders & distant wide celebration angle before dismissing loader
+  // so 5th-wick ignition -> CELEBRATION zoom-out has zero shader compilation hitch
+  await new Promise((r) => requestAnimationFrame(r));
+  kuthuVilakku?.setPrewarmVisible(true);
+  camera.position.set(0.0, 1.52, 4.06);
+  camera.lookAt(0.0, 0.96, -0.45);
+  renderer.compile(scene, camera);
+  kuthuVilakku?.setPrewarmVisible(false);
+
+  camera.position.copy(camTargetPos);
+  camera.lookAt(camTargetLook);
+  currentLookAt.copy(camTargetLook);
+  if (usePostBloom) {
+    composer.render(0.016);
+  } else {
+    renderer.render(scene, camera);
+  }
+
+  if (loaderProgressBar) loaderProgressBar.value = 100;
+  if (loaderPercentEl) loaderPercentEl.textContent = '100%';
+  loaderDismissed = true;
+  ceremonyLoader.classList.add('is-fading');
+  setTimeout(() => {
+    ceremonyLoader.hidden = true;
+  }, 420);
+
+  // Unlock audio automatically if permitted, plus bind first user gesture fallback
+  try {
+    audio.unlock();
+  } catch {
+    // Browser autoplay policy may wait for first gesture
+  }
+  const unlockOnGesture = () => {
+    audio.unlock();
+  };
+  window.addEventListener('pointerdown', unlockOnGesture, { once: true, passive: true });
+  window.addEventListener('keydown', unlockOnGesture, { once: true, passive: true });
+
+  lastTime = performance.now() * 0.001;
+  setPhase(PHASE.WELCOME);
+  animate();
+});
 
 const celebStartPos = new THREE.Vector3();
 const celebStartLook = new THREE.Vector3();
@@ -263,31 +364,9 @@ function attachCandleToHand(handBoneName = 'RightHand', blendAlpha = 1.0) {
   candle.root.rotation.set(0.03, 0, -0.03);
 }
 
-function showCaption(text) {
-  captionText.textContent = text;
-  captionBox.hidden = false;
-}
-
-function hideCaption() {
-  captionBox.hidden = true;
-}
-
-function updateWickProgressUI() {
-  if (!kuthuVilakku) return;
-  const litCount = kuthuVilakku.litCount;
-  wicksCountEl.textContent = `${litCount} / 5`;
-  kuthuVilakku.wicks.forEach((w, idx) => {
-    wickDots[idx]?.classList.toggle('lit', w.lit);
-  });
-}
-
 async function setPhase(nextPhase) {
   if (nextPhase === PHASE.WELCOME && (!woman || !kuthuVilakku || !hall)) {
-    btnStart.disabled = true;
-    btnStart.textContent = 'Preparing Hall, Host & Lamp...';
-    await Promise.all([ensureWomanLoaded(), kuthuPromise, hallPromise]);
-    btnStart.disabled = false;
-    btnStart.textContent = 'Begin Inaugural Ceremony';
+    await allAssetsPromise;
   }
 
   currentPhase = nextPhase;
@@ -295,10 +374,7 @@ async function setPhase(nextPhase) {
   canvas.classList.remove('candle-drag', 'candle-grab-ready');
 
   if (nextPhase === PHASE.WELCOME) {
-    welcomeOverlay.hidden = true;
-    celebrationBanner.hidden = true;
     interactionHud.hidden = true;
-    lampProgress.hidden = true;
     btnGrabCandle.hidden = true;
     orbitControls.enabled = false;
     pickedUpCandle = false;
@@ -316,7 +392,6 @@ async function setPhase(nextPhase) {
 
     const welcomeLine =
       'Welcome, sir. Thank you for coming. Let us illuminate the auspicious lamp.';
-    showCaption(welcomeLine);
     audio.playTempleBell(528, 2.4, 0.14);
     audio.speak(welcomeLine, {
       onViseme: (v, strength) => {
@@ -339,32 +414,25 @@ async function setPhase(nextPhase) {
     candle.root.position.copy(standPos);
     candle.root.rotation.set(0, 0, 0);
     candle.root.visible = true;
-    showCaption('Taking the sacred candle from the brass stand...');
   } else if (nextPhase === PHASE.APPROACH) {
     walkCycle = 0;
     if (woman) {
       woman.model.visible = true;
     }
     candle.root.visible = true;
-    showCaption('Bringing the sacred candle to you, sir...');
   } else if (nextPhase === PHASE.OFFER_CANDLE) {
     if (woman) {
       woman.model.visible = true;
       woman.model.position.set(-0.08, 0, 0.85);
-      woman.model.rotation.y = 0.14;
+      woman.model.rotation.y = 0.06;
     }
     candle.root.visible = true;
     canvas.classList.add('candle-grab-ready');
 
-    interactionHud.classList.remove('lamp-mode');
-    interactionHud.classList.add('offer-mode');
     interactionHud.hidden = false;
-    promptPill.hidden = true;
-    lampProgress.hidden = true;
     btnGrabCandle.hidden = false;
 
     const offerLine = 'Here is the sacred candle for you, sir. Please take it.';
-    showCaption(offerLine);
     audio.speak(offerLine, {
       onViseme: (v, strength) => animator?.setViseme(v, strength),
       onEnd: () => animator?.setViseme('viseme_sil', 0),
@@ -372,18 +440,12 @@ async function setPhase(nextPhase) {
   } else if (nextPhase === PHASE.LIGHT_LAMP) {
     audio.playCandlePickup();
     audio.stopSpeech();
-    // ZERO hand/host body once Sir grabs the candle
     if (woman) {
       woman.model.visible = false;
     }
-    hideCaption();
 
     canvas.classList.add('candle-drag');
-    interactionHud.classList.remove('offer-mode');
-    interactionHud.classList.add('lamp-mode');
     interactionHud.hidden = true;
-    promptPill.hidden = true;
-    lampProgress.hidden = true;
     btnGrabCandle.hidden = true;
 
     if (pendingCelebrationTimer) {
@@ -399,21 +461,18 @@ async function setPhase(nextPhase) {
     candle.root.rotation.set(0, 0, 0);
     candle.root.visible = true;
     swirlNextUnlitWick();
-    updateWickProgressUI();
   } else if (nextPhase === PHASE.CELEBRATION) {
     canvas.classList.remove('candle-drag', 'candle-grab-ready');
-    candle.root.visible = false;
     if (woman) {
       woman.model.visible = false;
     }
     interactionHud.hidden = true;
-    promptPill.hidden = true;
-    lampProgress.hidden = true;
-    hideCaption();
-    celebrationBanner.hidden = true;
+    btnGrabCandle.hidden = true;
     celebrationZoomProgress = 0;
     celebStartPos.copy(camera.position);
     celebStartLook.copy(currentLookAt);
+    perfAccum = 0;
+    perfFrames = 0;
     audio.playGrandFinale();
 
     orbitControls.target.set(0.0, 0.96, -0.45);
@@ -455,8 +514,8 @@ function tryGrabCandle() {
 }
 
 /**
- * Gently pulls the candle back and slightly outward from the oil bowl rim
- * right after lighting a wick so the user cleanly moves back in for the next spout.
+ * Pulls the candle noticeably further back and outward from the oil bowl rim
+ * after igniting a wick so the guest can clearly approach and light each direction.
  */
 function pullCandleBackFromLamp(now) {
   const lp = hall?.lampMountPosition || DEFAULT_LAMP_POS;
@@ -465,19 +524,22 @@ function pullCandleBackFromLamp(now) {
   const len = Math.hypot(dx, dz);
   let nx = len > 0.01 ? dx / len : -0.35;
   let nz = len > 0.01 ? dz / len : 0.93;
-  if (nz < 0.25) {
-    nz = 0.45;
+  if (nz < 0.35) {
+    nz = 0.65;
     const renorm = Math.hypot(nx, nz);
     nx /= renorm;
     nz /= renorm;
   }
   userCandleTarget.set(
-    THREE.MathUtils.clamp(lp.x + nx * 0.43, lp.x - 0.44, lp.x + 0.44),
-    0.682,
-    THREE.MathUtils.clamp(lp.z + nz * 0.43, lp.z + 0.20, lp.z + 0.46)
+    THREE.MathUtils.clamp(lp.x + nx * 0.62, lp.x - 0.62, lp.x + 0.62),
+    0.695,
+    THREE.MathUtils.clamp(lp.z + nz * 0.62, lp.z + 0.34, lp.z + 0.64)
   );
-  candlePullbackUntil = now + 0.28;
+  candlePullbackUntil = now + 0.45;
 }
+
+const _flameWorld = new THREE.Vector3();
+const _wickWorld = new THREE.Vector3();
 
 /**
  * Checks proximity of candle flame to each of the 5 Kuthu Vilakku wicks
@@ -485,27 +547,26 @@ function pullCandleBackFromLamp(now) {
  */
 function checkDirectionalLighting(dt, now) {
   if (currentPhase !== PHASE.LIGHT_LAMP || !kuthuVilakku) return;
-  const flameWorld = new THREE.Vector3();
-  candle.root.updateMatrixWorld(true);
-  flameWorld.copy(candle.flameTipLocal).applyMatrix4(candle.root.matrixWorld);
+  candle.root.updateMatrixWorld();
+  _flameWorld.copy(candle.flameTipLocal).applyMatrix4(candle.root.matrixWorld);
 
   let anyNew = false;
   let nearestUnlitDist = Infinity;
-  let nearestUnlitPos = null;
+  let nearestUnlitX = 0;
+  let nearestUnlitZ = 0;
 
   for (const w of kuthuVilakku.wicks) {
     if (w.lit) continue;
-    const wickWorld = new THREE.Vector3();
-    w.anchor.getWorldPosition(wickWorld);
-    wickWorld.y += 0.02;
+    w.anchor.getWorldPosition(_wickWorld);
+    _wickWorld.y += 0.02;
 
-    const d = flameWorld.distanceTo(wickWorld);
+    const d = _flameWorld.distanceTo(_wickWorld);
     if (d < nearestUnlitDist) {
       nearestUnlitDist = d;
-      nearestUnlitPos = wickWorld;
+      nearestUnlitX = _wickWorld.x;
+      nearestUnlitZ = _wickWorld.z;
     }
 
-    // Manual ignition: user brings candle flame genuinely close (0.125m) to each individual spout
     if (d < 0.125) {
       if (kuthuVilakku.lightWick(w.index)) {
         audio.playWickIgnite(w.index);
@@ -514,34 +575,24 @@ function checkDirectionalLighting(dt, now) {
     }
   }
 
-  // Very subtle magnet assist only when extremely close — skip while pulling back after ignition
-  if (pointerMoved && now >= candlePullbackUntil && nearestUnlitPos && nearestUnlitDist < 0.08) {
+  if (pointerMoved && now >= candlePullbackUntil && nearestUnlitDist < 0.08) {
     const magnetPull = Math.min(1, dt * 2.5);
     userCandleTarget.x = THREE.MathUtils.lerp(
       userCandleTarget.x,
-      nearestUnlitPos.x,
+      nearestUnlitX,
       magnetPull * 0.08
     );
     userCandleTarget.z = THREE.MathUtils.lerp(
       userCandleTarget.z,
-      nearestUnlitPos.z,
+      nearestUnlitZ,
       magnetPull * 0.08
     );
   }
 
   if (anyNew) {
-    updateWickProgressUI();
-    const litCount = kuthuVilakku.wicks.filter((w) => w.lit).length;
-    if (litCount >= 5) {
-      // Short ignition spark beat then immediate smooth zoom-out (zero stall/trucking)
-      if (!pendingCelebrationTimer) {
-        pendingCelebrationTimer = setTimeout(() => {
-          pendingCelebrationTimer = null;
-          if (currentPhase === PHASE.LIGHT_LAMP) {
-            setPhase(PHASE.CELEBRATION);
-          }
-        }, 150);
-      }
+    if (kuthuVilakku.litCount >= 5) {
+      // Immediate celebration zoom-out on the exact ignition frame (zero stall/pause!)
+      setPhase(PHASE.CELEBRATION);
     } else {
       pullCandleBackFromLamp(now);
       swirlNextUnlitWick();
@@ -550,11 +601,6 @@ function checkDirectionalLighting(dt, now) {
 }
 
 // Event listeners
-btnStart.addEventListener('click', () => {
-  audio.unlock();
-  setPhase(PHASE.WELCOME);
-});
-
 btnAudio.addEventListener('click', () => {
   audio.unlock();
   const nextMuted = !audio.muted;
@@ -576,7 +622,6 @@ btnReplay.addEventListener('click', () => {
   }
   celebrationBoost = 0;
   targetLampRotY = 0;
-  updateWickProgressUI();
   setPhase(PHASE.WELCOME);
 });
 
@@ -594,10 +639,8 @@ function moveCandleToPointer() {
     const lp = hall?.lampMountPosition || DEFAULT_LAMP_POS;
     const cx = lp.x;
     const cz = lp.z;
-    // Full 360° candle movement around the oil bowl so user can reach all 5 wick directions manually;
-    // offset slightly so the leaned candle flame tip sits directly under the user's cursor!
-    const dx = THREE.MathUtils.clamp(hitPoint.x - cx, -0.44, 0.44);
-    const dz = THREE.MathUtils.clamp(hitPoint.z - cz, -0.40, 0.46);
+    const dx = THREE.MathUtils.clamp(hitPoint.x - cx, -0.62, 0.62);
+    const dz = THREE.MathUtils.clamp(hitPoint.z - cz, -0.46, 0.66);
     userCandleTarget.set(cx + dx - 0.022, 0.655, cz + dz + 0.024);
   }
 }
@@ -648,58 +691,79 @@ window.addEventListener('keyup', (ev) => {
 window.addEventListener('resize', () => {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const pr = Math.min(window.devicePixelRatio, 1.5);
+  pixelRatio = usePostBloom ? getPixelRatio() : Math.min(window.devicePixelRatio || 1, 1.0);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(pr);
+  renderer.setPixelRatio(pixelRatio);
   renderer.setSize(w, h);
-  composer.setPixelRatio(pr);
-  composer.setSize(w, h);
+  if (usePostBloom) {
+    composer.setPixelRatio(pixelRatio);
+    composer.setSize(w, h);
+  }
 });
 
-// Silky-smooth 60fps animation loop
 let lastTime = performance.now() * 0.001;
+let perfAccum = 0;
+let perfFrames = 0;
 
 function animate() {
   requestAnimationFrame(animate);
   const now = performance.now() * 0.001;
-  const dt = Math.min(0.05, now - lastTime);
+  const rawDt = now - lastTime;
+  const dt = Math.min(0.05, rawDt);
   lastTime = now;
 
   const phaseElapsed = now - phaseStartTime;
+
+  // Dynamic adaptive fallback: only after settling cleanly (ignore first 2s of a phase & brief transition spikes)
+  if (usePostBloom && phaseElapsed > 2.0 && rawDt > 0 && rawDt < 0.25) {
+    perfAccum += rawDt;
+    perfFrames++;
+    if (perfFrames >= 90) {
+      if (perfAccum / perfFrames > 0.034) {
+        usePostBloom = false;
+        renderer.setPixelRatio(1.0);
+      }
+      perfAccum = 0;
+      perfFrames = 0;
+    }
+  }
+
   const litRatio = kuthuVilakku ? kuthuVilakku.litCount / 5 : 0;
   celebrationBoost = THREE.MathUtils.lerp(
     celebrationBoost,
-    currentPhase === PHASE.CELEBRATION ? 1.0 : litRatio * 0.65,
+    currentPhase === PHASE.CELEBRATION ? 1.0 : litRatio * 0.72,
     dt * 2.5
   );
 
-  // Calibrated bloom strength: keep skin & rice-flour Kolam razor crisp while flames & halos radiate warmth
-  const targetBloomStrength =
-    currentPhase === PHASE.CELEBRATION
-      ? 0.25 + celebrationBoost * 0.08
-      : currentPhase === PHASE.LIGHT_LAMP
-        ? 0.24 + litRatio * 0.08
-        : 0.22;
-  bloomPass.strength = THREE.MathUtils.lerp(
-    bloomPass.strength,
-    targetBloomStrength,
-    Math.min(1, dt * 3.0)
-  );
-  renderer.toneMappingExposure = 1.00 + celebrationBoost * 0.03;
+  if (usePostBloom) {
+    const targetBloomStrength =
+      currentPhase === PHASE.CELEBRATION
+        ? 0.30 + celebrationBoost * 0.11
+        : currentPhase === PHASE.LIGHT_LAMP
+          ? 0.29 + litRatio * 0.09
+          : 0.27;
+    bloomPass.strength = THREE.MathUtils.lerp(
+      bloomPass.strength,
+      targetBloomStrength,
+      Math.min(1, dt * 3.0)
+    );
+  }
+  renderer.toneMappingExposure = 1.01 + celebrationBoost * 0.04;
 
-  const targetFov = currentPhase === PHASE.CELEBRATION ? 46 : 44;
-  if (Math.abs(camera.fov - targetFov) > 0.005) {
+  const portraitBonus = camera.aspect < 0.85 ? Math.min(10, (0.85 - camera.aspect) * 18) : 0;
+  const targetFov = (currentPhase === PHASE.CELEBRATION ? 46 : 44) + portraitBonus;
+  if (Math.abs(camera.fov - targetFov) > 0.02) {
     camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, Math.min(1, dt * 3.2));
     camera.updateProjectionMatrix();
   }
 
-  hall?.update(now, dt, celebrationBoost);
-  kuthuVilakku?.update(now, dt, currentPhase === PHASE.LIGHT_LAMP);
+  const glowBoost = usePostBloom ? 1.0 : 1.28;
+  hall?.update(now, dt, celebrationBoost, glowBoost);
+  kuthuVilakku?.update(now, dt, currentPhase === PHASE.LIGHT_LAMP, glowBoost);
 
   if (kuthuVilakku) {
     if (currentPhase === PHASE.LIGHT_LAMP) {
-      // Swirl next unlit wick slowly & smoothly into comfortable front zone
       kuthuVilakku.root.rotation.y = THREE.MathUtils.lerp(
         kuthuVilakku.root.rotation.y,
         targetLampRotY,
@@ -740,7 +804,7 @@ function animate() {
 
     candle.root.position.lerp(
       userCandleTarget,
-      Math.min(1, dt * (now < candlePullbackUntil ? 10 : 14))
+      Math.min(1, dt * (now < candlePullbackUntil ? 9 : 14))
     );
     candle.root.rotation.set(
       -0.14 + THREE.MathUtils.clamp((userCandleTarget.z - candle.root.position.z) * 1.1, -0.18, 0.18),
@@ -748,13 +812,13 @@ function animate() {
       -0.16 + THREE.MathUtils.clamp((candle.root.position.x - userCandleTarget.x) * 1.1, -0.18, 0.18)
     );
 
-    // Zero host hand/body during LIGHT_LAMP — Sir moves ONLY the clean beeswax candle manually
     checkDirectionalLighting(dt, now);
 
+    const lampPullZ = camera.aspect < 0.85 ? 1.88 : 1.56;
     camTargetPos.set(
       lp.x,
       1.52,
-      lp.z + 1.56
+      lp.z + lampPullZ
     );
     camTargetLook.set(
       lp.x,
@@ -788,7 +852,7 @@ function animate() {
         0,
         THREE.MathUtils.lerp(0.45, 0.85, ease)
       );
-      woman.model.rotation.y = THREE.MathUtils.lerp(-0.68, 0.14, ease);
+      woman.model.rotation.y = THREE.MathUtils.lerp(-0.68, 0.06, ease);
     }
 
     const animPhase =
@@ -817,8 +881,8 @@ function animate() {
     candle.update(now);
   }
 
-  const narrowPull = Math.max(0, 1.55 - camera.aspect) * 1.45;
-  const narrowZoomPull = Math.max(0, 1.25 - camera.aspect) * 0.42;
+  const narrowPull = Math.min(1.15, Math.max(0, 1.55 - camera.aspect) * 0.92);
+  const narrowZoomPull = Math.max(0, 1.25 - camera.aspect) * 0.36;
 
   if (currentPhase === PHASE.PRE_START) {
     camTargetPos.set(0.12, 1.50, 3.05 + narrowPull);
@@ -848,29 +912,39 @@ function animate() {
   } else if (currentPhase === PHASE.APPROACH) {
     const t = THREE.MathUtils.smoothstep(phaseElapsed, 0.0, 2.10);
     camTargetPos.set(
-      THREE.MathUtils.lerp(-0.22, 0.05, t),
-      THREE.MathUtils.lerp(1.46, 1.48, t),
-      THREE.MathUtils.lerp(2.26 + narrowPull * 0.45, 2.38 + narrowZoomPull, t)
+      THREE.MathUtils.lerp(-0.22, 0.02, t),
+      THREE.MathUtils.lerp(1.46, 1.45, t),
+      THREE.MathUtils.lerp(2.26 + narrowPull * 0.45, 2.40 + narrowZoomPull, t)
     );
     camTargetLook.set(
-      THREE.MathUtils.lerp(-0.82, -0.04, t),
-      THREE.MathUtils.lerp(1.18, 1.38, t),
+      THREE.MathUtils.lerp(-0.82, -0.05, t),
+      THREE.MathUtils.lerp(1.18, 1.33, t),
       THREE.MathUtils.lerp(0.50, 0.85, t)
     );
     if (phaseElapsed >= 2.15) {
       setPhase(PHASE.OFFER_CANDLE);
     }
   } else if (currentPhase === PHASE.OFFER_CANDLE) {
-    // Full Host 3/4 portrait zoom-in: entire face, sindoor, jasmine flowers, saree, bangles, and extended candle unobstructed
-    camTargetPos.set(0.05, 1.48, 2.38 + narrowZoomPull);
-    camTargetLook.set(-0.04, 1.38, 0.85);
+    // Centered straight-facing portrait framing with natural ~90-degree bent arm candle offering
+    camTargetPos.set(0.02, 1.45, 2.40 + narrowZoomPull);
+    camTargetLook.set(-0.05, 1.33, 0.85);
   } else if (currentPhase === PHASE.CELEBRATION) {
-    celebrationZoomProgress = Math.min(1, celebrationZoomProgress + dt * 0.48);
+    // Gracefully retract the held candle during the first 0.25s instead of popping
+    if (candle.root.visible) {
+      if (phaseElapsed < 0.25) {
+        candle.root.position.y -= dt * 0.9;
+        candle.root.position.z += dt * 0.7;
+      } else {
+        candle.root.visible = false;
+      }
+    }
+    celebrationZoomProgress = Math.min(1, celebrationZoomProgress + dt * 0.56);
     if (celebrationZoomProgress < 1) {
-      const narrowPull = Math.max(0, 1.35 - camera.aspect) * 1.15;
-      camTargetPos.set(0.0, 1.52, 4.06 + narrowPull);
+      const celebPull = Math.min(0.65, Math.max(0, 1.35 - camera.aspect) * 0.85);
+      camTargetPos.set(0.0, 1.52, 4.06 + celebPull);
       camTargetLook.set(0.0, 0.96, -0.45);
-      const t = celebrationZoomProgress * celebrationZoomProgress * (3 - 2 * celebrationZoomProgress);
+      // Immediate-onset ease-out curve (high initial velocity so zoom begins smoothly on frame 1)
+      const t = 1 - Math.pow(1 - celebrationZoomProgress, 2.35);
       camera.position.lerpVectors(celebStartPos, camTargetPos, t);
       currentLookAt.lerpVectors(celebStartLook, camTargetLook, t);
       camera.lookAt(currentLookAt);
@@ -878,7 +952,6 @@ function animate() {
     } else {
       orbitControls.enabled = true;
       orbitControls.update();
-      // Keep camera safely inside the sculpted temple hall & clear of rear sanctum drapes (z = -3.92)
       camera.position.x = THREE.MathUtils.clamp(camera.position.x, -4.3, 4.3);
       camera.position.y = THREE.MathUtils.clamp(camera.position.y, 0.55, 3.25);
       camera.position.z = THREE.MathUtils.clamp(camera.position.z, -3.20, 4.55);
@@ -899,20 +972,27 @@ function animate() {
     camera.lookAt(currentLookAt);
   }
 
-  composer.render(dt);
+  if (usePostBloom) {
+    composer.render(dt);
+  } else {
+    renderer.render(scene, camera);
+  }
 }
 
 window.THREE = THREE;
 window.__CEREMONY__ = {
   hallPromise,
+  allAssetsPromise,
   setPhase,
   PHASE,
+  get currentPhase() { return currentPhase; },
+  get kuthuVilakku() { return kuthuVilakku; },
+  get candle() { return candle; },
+  get hall() { return hall; },
   camTargetPos,
   camTargetLook,
   currentLookAt,
   camera,
   scene,
-  get hall() { return hall; },
 };
 
-animate();

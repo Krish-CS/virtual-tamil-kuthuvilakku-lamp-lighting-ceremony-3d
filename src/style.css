@@ -1,3 +1,21 @@
+@property --arc-start {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --arc-end {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --progress-dash-animation {
+  syntax: '*';
+  inherits: false;
+  initial-value: , progress-dash 2.8s ease-in-out infinite;
+}
+
 :root {
   --bg-deep: #140709;
   --surface-glass: rgba(34, 10, 14, 0.78);
@@ -187,6 +205,297 @@ main {
   cursor: pointer;
 }
 
+/* Loading curtain */
+.ceremony-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 36;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 42%, rgba(56, 17, 22, 0.94), rgba(14, 5, 7, 0.98));
+  backdrop-filter: blur(12px);
+  opacity: 1;
+  transition: opacity 0.45s ease;
+}
+
+.ceremony-loader.is-fading {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ceremony-loader[hidden] {
+  display: none;
+}
+
+.loader-card {
+  max-width: 480px;
+  width: 100%;
+  padding: 34px 30px 28px;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 217, 131, 0.45);
+  background: linear-gradient(160deg, rgba(48, 15, 20, 0.96), rgba(20, 6, 9, 0.98));
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 226, 156, 0.22);
+  text-align: center;
+}
+
+.loader-emblem-row {
+  display: grid;
+  place-items: center;
+  margin-bottom: 16px;
+}
+
+/* Native <progress> indeterminate spinner */
+progress.loading-spinner:indeterminate::-webkit-progress-bar {
+  display: none;
+  background: none;
+}
+progress.loading-spinner:indeterminate::-webkit-progress-value {
+  display: none;
+  background: none;
+}
+progress.loading-spinner:indeterminate::-moz-progress-bar {
+  display: none;
+  background: none;
+}
+
+progress.loading-spinner:indeterminate {
+  --_from: calc(90deg + var(--arc-start, 0deg));
+  --_to: calc(90deg + var(--arc-end, 158deg));
+  --size: 48px;
+  --thickness: 3px;
+  --spinner-color: #ffd983;
+  --track-color: rgba(255, 217, 131, 0.16);
+  --spinner-duration: 1.4s;
+  --_used-spinner-duration: var(--spinner-duration);
+
+  position: relative;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  appearance: none;
+  background: conic-gradient(
+      from var(--_from),
+      var(--spinner-color) calc(var(--_to) - var(--_from)),
+      transparent 0
+    )
+    var(--track-color);
+
+  @supports (background-clip: border-area) {
+    background-clip: border-area;
+    border: var(--thickness) solid transparent;
+    background-origin: border-box;
+  }
+
+  @supports not (background-clip: border-area) {
+    --clip-boundary: calc(100% - var(--thickness));
+    mask-image: radial-gradient(
+      farthest-side,
+      transparent var(--clip-boundary),
+      black var(--clip-boundary)
+    );
+    border: 0;
+  }
+
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+    --spinner-color: CanvasText;
+    --track-color: Canvas;
+  }
+
+  animation:
+    progress-spin var(--_used-spinner-duration) linear infinite
+    var(--progress-dash-animation, );
+}
+
+@keyframes progress-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@keyframes progress-dash {
+  from {
+    --arc-start: 0deg;
+    --arc-end: 8deg;
+  }
+  50% {
+    --arc-start: 100deg;
+    --arc-end: 356deg;
+  }
+  to {
+    --arc-start: 360deg;
+    --arc-end: 368deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  progress.loading-spinner:indeterminate {
+    --_used-spinner-duration: 6s;
+    --progress-dash-animation: ;
+    --arc-end: 158deg;
+  }
+}
+
+.loader-card h2,
+.welcome-card h2 {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.8vw, 1.85rem);
+  color: var(--gold-bright);
+  line-height: 1.25;
+}
+
+.loader-status {
+  margin: 0 0 18px;
+  font-size: 0.98rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.loader-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 auto 22px;
+  max-width: 340px;
+}
+
+.loader-progress-bar {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 217, 131, 0.28);
+  background: rgba(255, 224, 160, 0.12);
+  appearance: none;
+}
+
+.loader-progress-bar::-webkit-progress-bar {
+  background: rgba(255, 224, 160, 0.12);
+  border-radius: 999px;
+}
+
+.loader-progress-bar::-webkit-progress-value {
+  background: linear-gradient(90deg, #e5931c, #ffe399);
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+.loader-progress-bar::-moz-progress-bar {
+  background: linear-gradient(90deg, #e5931c, #ffe399);
+  border-radius: 999px;
+}
+
+.loader-percent {
+  min-inline-size: 3.2ch;
+  text-align: right;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--gold-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+.loader-credit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px 7px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 217, 131, 0.28);
+  background: #16120d;
+  color: var(--text-primary);
+  font-size: 0.86rem;
+}
+
+.krish-logo-frame {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px dashed rgba(255, 217, 131, 0.45);
+  background: rgba(255, 217, 131, 0.08);
+  color: var(--gold-bright);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.krish-logo-frame--has-image {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: auto;
+  padding: 0;
+  border-radius: 0;
+  border: none;
+  background: transparent;
+  overflow: visible;
+}
+
+.krish-logo-frame--sm {
+  width: 18px;
+  height: 18px;
+}
+
+.krish-logo-frame--sm.krish-logo-frame--has-image {
+  width: auto;
+  height: auto;
+  padding: 0;
+  border-radius: 0;
+}
+
+.krish-logo-img {
+  display: block;
+  width: auto;
+  height: 36px;
+  max-width: 100%;
+  object-fit: contain;
+  mix-blend-mode: lighten;
+  transform: translateY(-3px);
+}
+
+.krish-logo-frame--sm .krish-logo-img {
+  height: 24px;
+  transform: translateY(-2px);
+}
+
+.has-brand-logo .krish-brand-name {
+  display: none;
+}
+
+.krish-logo-frame--has-image .krish-logo-fallback,
+.krish-logo-img[hidden] {
+  display: none;
+}
+
+.krish-logo-fallback {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+.krish-logo-frame--sm .krish-logo-fallback {
+  width: 14px;
+  height: 14px;
+}
+
+.credit-text,
+.watermark-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.heart-svg {
+  display: inline-block;
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 6px rgba(255, 208, 92, 0.55));
+}
+
 /* Welcome overlay */
 .welcome-overlay {
   position: fixed;
@@ -195,7 +504,7 @@ main {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: radial-gradient(circle at 50% 45%, rgba(44, 14, 18, 0.72), rgba(12, 4, 6, 0.88));
+  background: radial-gradient(circle at 50% 45%, rgba(44, 14, 18, 0.64), rgba(12, 4, 6, 0.82));
   backdrop-filter: blur(8px);
 }
 
@@ -221,14 +530,6 @@ main {
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--gold-warm);
-}
-
-.welcome-card h2 {
-  margin: 0 0 12px;
-  font-family: var(--font-display);
-  font-size: clamp(1.35rem, 2.8vw, 1.85rem);
-  color: var(--gold-bright);
-  line-height: 1.25;
 }
 
 .welcome-desc {
@@ -265,10 +566,11 @@ main {
   box-shadow: 0 14px 32px rgba(255, 193, 74, 0.48);
 }
 
-/* Interaction HUD */
+/* Minimal Interaction HUD */
 .interaction-hud {
   position: fixed;
-  top: 74px;
+  top: auto;
+  bottom: max(68px, calc(58px + env(safe-area-inset-bottom, 0px)));
   left: 50%;
   transform: translateX(-50%);
   z-index: 20;
@@ -280,99 +582,8 @@ main {
   pointer-events: none;
 }
 
-.interaction-hud.lamp-mode {
-  top: auto;
-  bottom: 22px;
-}
-
-.interaction-hud.offer-mode {
-  top: auto;
-  bottom: 108px;
-}
-
-.interaction-hud[hidden],
-.prompt-pill[hidden] {
+.interaction-hud[hidden] {
   display: none;
-}
-
-.prompt-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 18px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 217, 131, 0.5);
-  background: rgba(30, 10, 14, 0.84);
-  backdrop-filter: blur(10px);
-  color: var(--gold-bright);
-  font-size: 0.9rem;
-  font-weight: 500;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
-}
-
-.pulse-gem {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #ffcf5c;
-  box-shadow: 0 0 10px #ffcf5c;
-  @media (prefers-reduced-motion: no-preference) {
-    animation: softPulse 1.6s ease-in-out infinite;
-  }
-}
-
-@keyframes softPulse {
-  0%,
-  100% {
-    opacity: 0.55;
-    transform: scale(0.9);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.2);
-  }
-}
-
-.lamp-progress {
-  width: 100%;
-  max-width: 320px;
-  padding: 10px 16px;
-  border-radius: 14px;
-  border: 1px solid var(--surface-border);
-  background: var(--surface-glass);
-  backdrop-filter: blur(10px);
-}
-
-.lamp-progress[hidden] {
-  display: none;
-}
-
-.lamp-progress-header {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  margin-bottom: 8px;
-}
-
-.wick-dots {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 8px;
-}
-
-.wick-dot {
-  height: 8px;
-  border-radius: 999px;
-  background: rgba(255, 224, 160, 0.16);
-  border: 1px solid rgba(255, 217, 131, 0.25);
-  transition: background-color 0.35s ease, box-shadow 0.35s ease;
-}
-
-.wick-dot.lit {
-  background: linear-gradient(90deg, #ff9922, #ffe58f);
-  border-color: #fff3c4;
-  box-shadow: 0 0 12px rgba(255, 190, 68, 0.85);
 }
 
 .accessible-actions {
@@ -382,117 +593,86 @@ main {
 }
 
 .action-cta {
-  min-block-size: 42px;
-  padding: 8px 18px;
-  font-size: 0.86rem;
+  min-block-size: 44px;
+  padding: 10px 22px;
+  font-size: 0.92rem;
 }
 
 .action-cta[hidden] {
   display: none;
 }
 
-/* Subtitles */
-.caption-dock {
+/* Persistent bottom-right Krish CS watermark */
+.krish-watermark {
   position: fixed;
-  bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 22;
-  width: min(92vw, 660px);
+  left: auto;
+  right: max(14px, env(safe-area-inset-right, 0px));
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  transform: none;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 217, 131, 0.28);
+  background: #16120d;
+  color: rgba(255, 240, 210, 0.94);
+  font-size: 0.74rem;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
   pointer-events: none;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.48);
 }
 
-.caption-box {
-  padding: 14px 20px;
-  border-radius: 16px;
-  border: 1px solid var(--surface-border);
-  background: rgba(22, 8, 10, 0.86);
-  backdrop-filter: blur(10px);
-  text-align: center;
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
-}
-
-.caption-box[hidden] {
-  display: none;
-}
-
-.speaker-tag {
-  display: inline-block;
-  margin-bottom: 4px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--gold-warm);
-}
-
-.caption-box p {
-  margin: 0;
-  font-size: clamp(0.95rem, 1.5vw, 1.08rem);
-  line-height: 1.45;
-  color: var(--text-primary);
-}
-
-/* Completion Banner — sleek compact golden top pill tucked cleanly below header so 100% of floor Kolam remains unobstructed */
-.celebration-banner {
-  position: fixed;
-  top: max(72px, calc(60px + env(safe-area-inset-top, 0px)));
-  bottom: auto;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 22;
-  width: min(92vw, 480px);
-  padding: 10px 18px;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 224, 145, 0.56);
-  background: linear-gradient(155deg, rgba(52, 16, 20, 0.88), rgba(22, 7, 10, 0.90));
-  backdrop-filter: blur(12px);
-  text-align: center;
-  pointer-events: none;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52), 0 0 26px rgba(255, 184, 56, 0.22);
-
-  @media (prefers-reduced-motion: no-preference) {
-    animation: bannerReveal 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-}
-
-@keyframes bannerReveal {
-  from {
-    opacity: 0;
-    transform: translateX(-50%) translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-  }
-}
-
-.celebration-banner[hidden] {
-  display: none;
-}
-
-.celebration-title {
-  margin: 0 0 2px;
-  font-family: var(--font-display);
-  font-size: clamp(0.92rem, 1.3vw, 1.04rem);
-  font-weight: 700;
-  letter-spacing: 0.03em;
+.krish-watermark strong {
   color: var(--gold-bright);
-  text-wrap: balance;
+  font-weight: 600;
 }
 
-.celebration-sub {
-  margin: 0;
-  font-size: 0.8rem;
-  line-height: 1.35;
-  color: var(--text-muted);
-  text-wrap: pretty;
+@media (max-width: 640px) {
+  .ceremony-header {
+    padding-inline: 12px;
+    padding-block: max(8px, env(safe-area-inset-top, 0px)) 8px;
+    gap: 8px;
+  }
+
+  .ceremony-header h1 {
+    font-size: 0.82rem;
+  }
+
+  .subtitle-meta {
+    font-size: 0.68rem;
+  }
+
+  .ctrl-btn {
+    padding: 6px 10px;
+    font-size: 0.76rem;
+    min-block-size: 38px;
+  }
+
+  .loader-card,
+  .welcome-card {
+    padding: 26px 20px 22px;
+    border-radius: 18px;
+  }
+
+  .interaction-hud {
+    bottom: max(56px, calc(48px + env(safe-area-inset-bottom, 0px)));
+  }
+
+  .krish-watermark {
+    right: max(10px, env(safe-area-inset-right, 0px));
+    bottom: max(10px, env(safe-area-inset-bottom, 0px));
+    padding: 4px 10px;
+    font-size: 0.68rem;
+  }
 }
 
 @media (pointer: coarse) {
   .ctrl-btn {
-    min-block-size: 46px;
-    min-inline-size: 46px;
-    padding: 10px 16px;
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    padding: 8px 12px;
   }
 }

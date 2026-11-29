@@ -40,6 +40,7 @@ export class CeremonyAudio {
     this._activeTimer = null;
     this._visemeRaf = null;
     this._speaking = false;
+    this._igniteNoiseBuf = null;
     this._initVoices();
   }
 
@@ -92,6 +93,15 @@ export class CeremonyAudio {
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
+    }
+    if (this.ctx && !this._igniteNoiseBuf) {
+      const bufSize = Math.floor(this.ctx.sampleRate * 0.32);
+      const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
+      }
+      this._igniteNoiseBuf = buf;
     }
     // Warm up speechSynthesis inside user gesture
     if ('speechSynthesis' in window) {
@@ -225,26 +235,22 @@ export class CeremonyAudio {
   playWickIgnite(index) {
     if (!this.ctx || !this.masterGain || this.muted) return;
     const now = this.ctx.currentTime;
-    // Soft warm flame whoosh via filtered noise
-    const bufSize = Math.floor(this.ctx.sampleRate * 0.32);
-    const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < bufSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
+    // Soft warm flame whoosh via cached filtered noise buffer (zero runtime loop)
+    if (this._igniteNoiseBuf) {
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = this._igniteNoiseBuf;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(620, now);
+      filter.frequency.exponentialRampToValueAtTime(1400, now + 0.25);
+      const nGain = this.ctx.createGain();
+      nGain.gain.setValueAtTime(0.16, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+      noise.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(this.masterGain);
+      noise.start(now);
     }
-    const noise = this.ctx.createBufferSource();
-    noise.buffer = buf;
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(620, now);
-    filter.frequency.exponentialRampToValueAtTime(1400, now + 0.25);
-    const nGain = this.ctx.createGain();
-    nGain.gain.setValueAtTime(0.16, now);
-    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-    noise.connect(filter);
-    filter.connect(nGain);
-    nGain.connect(this.masterGain);
-    noise.start(now);
 
     // Ascending pentatonic chime per wick
     const scale = [523.25, 587.33, 659.25, 783.99, 1046.5];

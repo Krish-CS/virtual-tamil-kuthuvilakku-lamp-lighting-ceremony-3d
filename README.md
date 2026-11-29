@@ -1,95 +1,167 @@
-# Virtual Tamil Kuthu Vilakku — 3D Inaugural Lamp Lighting Ceremony
+<div align="center">
 
-An interactive 3D WebGL inaugural ceremony application built with **Three.js**, **Vite**, and **Blender 5.3 LTS**, designed for Tamil cultural functions, college fests, corporate launches, temple inaugurations, weddings, and auspicious gatherings (*Vizha*).
+# 🪔 Virtual Tamil Kuthu Vilakku — 3D Inaugural Lamp Lighting Ceremony
 
-Step into a warmly lit Dravidian stone temple mandapam where a traditional Host welcomes guests, lifts a lit beeswax candle from a floral-adorned brass stand, and invites the chief guest to personally illuminate all five directional *thiri* wicks of the **Peacock Kuthu Vilakku** before Lord Vinayagar.
+**An interactive 3D WebGL inaugural ceremony for Tamil cultural events (*Vizha*), college fests, weddings, temple functions, and corporate launches.**
 
----
+[![Three.js](https://img.shields.io/badge/Three.js-0.172.0-000000?style=for-the-badge&logo=threedotjs&logoColor=white)](https://threejs.org/)
+[![Vite](https://img.shields.io/badge/Vite-6.x-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
+[![Blender](https://img.shields.io/badge/Blender-5.3_LTS-F5792A?style=for-the-badge&logo=blender&logoColor=white)](https://www.blender.org/)
+[![Draco](https://img.shields.io/badge/glTF_Draco-Compressed-22B573?style=for-the-badge)](https://google.github.io/draco/)
+[![WebGL](https://img.shields.io/badge/WebGL2-ACES_Filmic_%2B_Bloom-D4891E?style=for-the-badge&logo=webgl&logoColor=white)](https://www.khronos.org/webgl/)
+[![Vercel](https://img.shields.io/badge/Deploy-Vercel_Ready-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://vercel.com/)
 
-## Ceremonial Flow & Interactive Features
+✨ *Step into a warmly lit Dravidian stone temple mandapam where a traditional Host welcomes guests, picks up a sacred beeswax candle from a floral-adorned brass stand, and invites you to illuminate all five directional **thiri** wicks of the Peacock Kuthu Vilakku before Lord Vinayagar.* 🙏
 
-1. **Auspicious Welcome (`WELCOME`)** — The Host greets the guest with synthesized temple bell harmonics and Web Speech API dialogue synchronized to facial morph-target lip-sync visemes.
-2. **Stand Approach & Graceful Pickup (`FETCH_CANDLE`)** — The Host turns toward the ornate 24K brass `Padma Peetha` candle stand draped with marigold and jasmine garlands, bends down smoothly to lift the lit candle, and turns back.
-3. **Close-Up Candle Offering (`OFFER_CANDLE`)** — Cinematic portrait framing as the full Host extends the sacred candle (`Grab the Candle` button, direct candle click/tap, or `Enter`/`Space`).
-4. **Manual 5-Direction Lamp Ignition (`LIGHT_LAMP`)** — Zero floating hands: the guest controls the beeswax candle directly (mouse, touch drag, or arrow/`WASD` keys) to light each of the 5 fluted spouts:
-   - **Realistic 2-Ply Twisted Cotton *Thiri*:** Helically braided cotton wicks soaking inside a brimming golden sesame oil basin (`KV_OilPool`) with an amber-to-charred-tip gradient.
-   - **Gentle Auto-Swirl & Candle Pullback:** After each wick ignites, the candle gracefully pulls back from the rim while the *Kuthu Vilakku* slowly swirls the next unlit wick forward.
-5. **Grand Illumination Finale (`CELEBRATION`)** — Immediate cubic-smoothstep camera pullback showcasing all five flames, swirling golden sanctum Chakra (`TH_Sanctum_Golden_Mandala`), volumetric god-rays, gleaming *Poo Kolam* floor mandala, and full 360° `OrbitControls` exploration.
-
----
-
-## Tech Stack
-
-| Layer | Technologies & Implementation |
-| :--- | :--- |
-| **Frontend & Bundler** | **Vite 6** (`^6.0.0`), Vanilla ES Modules, Semantic HTML5, CSS3 (`Cinzel` & `Plus Jakarta Sans`) |
-| **3D WebGL Engine** | **Three.js** (`^0.172.0`) — `WebGLRenderer`, `ACESFilmicToneMapping`, `SRGBColorSpace`, `GLTFLoader`, `InstancedMesh`, `OrbitControls` |
-| **Post-Processing & Shaders** | `EffectComposer`, `RenderPass`, `UnrealBloomPass`, `OutputPass`, custom GLSL flickering multi-zone flame shaders, GPU wind-sway vertex shader, volumetric god-ray cones, planar `Reflector` granite floor |
-| **Audio & Lip-Sync** | Web Audio API procedural temple bell harmonics, pentatonic ignition chimes, filtered flame whoosh + Web Speech API (`en-IN` preference) viseme driver (`src/audio/ceremonyAudio.js`) |
-| **3D Asset Authoring (`bpy`)** | **Blender 5.3 LTS Python (`bpy` & `bmesh`)** procedural sculpting, Kanjeevaram zari textile synthesis, Rigify armature binding, glTF 2.0 / Draco export |
-| **Deployment** | Static Vite SPA configured for **Vercel** (`vercel.json` & `.vercelignore`) |
+</div>
 
 ---
 
-## Repository Structure
+## ✨ Key Ceremonial Highlights
 
-```text
-├── index.html                  # Ceremonial stage shell, typography, and minimal HUD
-├── package.json                # Vite 6 & Three.js dependencies
-├── vercel.json                 # Vercel Vite build configuration
-├── public/
-│   └── models/
-│       ├── kuthu_vilakku_blender.glb   # Peacock Kuthu Vilakku, oil pool & 2-ply twisted thiri wicks
-│       ├── saree_host_blender.glb      # Rigged Host character in Kanjeevaram silk & jasmine
-│       └── temple_hall_blender.glb     # Dravidian mandapam, Lord Vinayagar, garlands & side lamps
-├── src/
-│   ├── main.js                 # Phase state machine, camera choreography, lamp swirl & candle pullback
-│   ├── style.css               # Ceremonial gold/crimson UI styling
-│   ├── audio/
-│   │   └── ceremonyAudio.js    # Procedural temple bells, ignition chimes & speech viseme stream
-│   └── scene/
-│       ├── candleAndFlame.js   # Beeswax candle + custom GLSL multi-zone flame & glow halo sprites
-│       ├── characterAnimator.js# Skeletal pose blending, 2-bone IK & bend-down pickup motion
-│       ├── inauguralHall.js    # Temple loader, Chakra rotation, Poo Kolam, floral brass stand & bokeh
-│       ├── kuthuVilakku.js     # 5-spout flame anchors, spark bursts & oil/wick PBR tuning
-│       └── sareeSystem.js      # Host GLB loader & WebGL PBR material conditioning
-└── blender/
-    ├── hero_pipeline/          # Hero assembly & Cycles studio pipelines (Host, Vinayagar, Master)
-    └── modules/                # Modular bpy sculptors (Peacock lamp, Vinayagar, Saree, Hair, Jewelry)
+- 🏛️ **360° Dravidian Temple Mandapam:** Sculpted stone pillars, cascading marigold and *malligai* garlands with GPU wind sway, swirling sanctum golden Chakra (`TH_Sanctum_Golden_Mandala`), planar granite reflection sheen, and traditional crimson-ochre & ivory *Poo Kolam*.
+- 👩🏽‍🌾 **Lifelike Kanjeevaram Saree Host:** Rigged hero character with thick layered hair, side-draped *malligai poo*, temple jewelry, lip-sync morph targets, smooth bend-down pickup kinematics, and natural 90°-elbow candle offering posture.
+- 🪔 **Peacock *Kuthu Vilakku* Craftsmanship:** 5-spout brass oil lamp featuring helically twisted 2-ply cotton *thiri* wicks soaking in a shimmering golden sesame oil reservoir (`KV_OilPool`).
+- 🕯️ **True Interactive Lighting & Pullback:** Guide the candle flame manually across all five spouts; after each ignition, the candle pulls smoothly back from the rim while the *Kuthu Vilakku* swirls the next unlit direction toward you.
+- 🔔 **Procedural Temple Soundscape & Voice:** Synthesized Web Audio temple bells, pentatonic ignition chimes, warm flame whoosh, and Web Speech API (`en-IN`) voice guidance.
+- ⚡ **Pre-Compiled Fast Boot:** Shared singleton Draco WASM decoder, pre-compiled WebGL shaders (`renderer.compileAsync`), auspicious preloader curtain, and persistent **Krish CS** credits watermark.
+
+---
+
+## 🧭 Ceremonial Choreography Flow
+
+```mermaid
+flowchart LR
+    L["⏳ Loader<br/>Welcome to the Inauguration"] --> W["🙏 WELCOME<br/>Host Greeting + Bell"]
+    W --> F["🚶‍♀️ FETCH_CANDLE<br/>Bend & Pick Up Candle"]
+    F --> A["🕯️ APPROACH<br/>Carry Candle Forward"]
+    A --> O["🤲 OFFER_CANDLE<br/>Grab the Candle"]
+    O --> I["🔥 LIGHT_LAMP<br/>5 Spouts + Pullback + Swirl"]
+    I --> C["✨ CELEBRATION<br/>360° Orbit & Finale"]
 ```
 
 ---
 
-## Local Development
+## 📊 Ceremony Phases & Interactions
+
+| Phase | State Key | Camera & Choreography | Sound & Visuals |
+| :--- | :--- | :--- | :--- |
+| **⏳ Preloader** | `PRE_START` | Loads compressed GLBs in parallel via shared Draco worker & compiles shaders | *"Welcome to the Inauguration — Inauguration is beginning…"* + Progress bar |
+| **🙏 Welcome** | `WELCOME` | Warm frontal framing of Host beside the *Kuthu Vilakku* & Sanctum | Temple bell (`528 Hz`) + spoken greeting synced to facial visemes |
+| **🌺 Fetch Candle** | `FETCH_CANDLE` | Host walks to the 24K brass `Padma Peetha` stand & bends down gracefully | Smooth hip/knee flexion + candle pickup chime |
+| **🚶‍♀️ Approach** | `APPROACH` | Host turns & carries the lit beeswax candle cleanly toward center | Steady bent-arm carry posture |
+| **🕯️ Offer Candle** | `OFFER_CANDLE` | 3/4 portrait showing straight upper arm & natural ~90° bent forearm offer | `Grab the Candle` button, direct candle tap, or `Enter` / `Space` |
+| **🔥 Light Lamp** | `LIGHT_LAMP` | Centered overhead bowl view; candle pulls back cleanly after wicks 1–4 ignite | Auto-swirling *Kuthu Vilakku* + pentatonic ignition chimes & spark bursts |
+| **✨ Celebration** | `CELEBRATION` | Smooth cubic zoom-out revealing all 5 lit flames, *Poo Kolam* & swirling Chakra | Grand finale harmonic bells + full `OrbitControls` exploration |
+
+---
+
+## 🛠️ Tech Stack
+
+| Layer | Technologies & APIs | Purpose |
+| :--- | :--- | :--- |
+| **🌐 Frontend Core** | HTML5, Modern CSS3 (`Cinzel`, `Plus Jakarta Sans`), ES Modules | Semantic HUD, preloader (`<progress>`), reduced-motion & forced-colors support |
+| **⚡ Bundler** | Vite 6 (`^6.0.0`) + Custom Virtual Asset Plugin | Chunk splitting (`vendor-three`), instant HMR, automatic brand logo detection |
+| **🎮 3D Graphics** | Three.js (`^0.172.0`) — WebGL2, `ACESFilmicToneMapping`, `InstancedMesh` | Physically based temple, brass, oil, cotton wick, skin & silk rendering |
+| **✨ Post-Processing** | `EffectComposer`, `RenderPass`, `UnrealBloomPass`, `OutputPass`, `Reflector` | Warm flame halation bloom, planar granite reflections, custom GLSL shaders |
+| **🗜️ Asset Pipeline** | Blender 5.3 LTS (`bpy` & `bmesh`), Draco WASM, WebP Textures | Procedural sculpting, Rigify skinning, morph targets & geometry compression |
+| **🔊 Audio & Voice** | Web Audio API + Web Speech API (`SpeechSynthesis`) | Procedural harmonics, noise-filtered flame whoosh & syllable lip-sync |
+| **☁️ Hosting** | Vercel (`vercel.json` & `.vercelignore`) | Global CDN delivery with long-lived `/draco/*` & `/models/*` cache headers |
+
+---
+
+## 🎮 Interactive Controls
+
+| Stage | Mouse / Trackpad | Touch | Keyboard |
+| :--- | :--- | :--- | :--- |
+| **Welcome Gate** | Click **Begin Inaugural Ceremony** | Tap **Begin Inaugural Ceremony** | `Tab` + `Enter` / `Space` |
+| **Candle Offering** | Click candle in 3D or **Grab the Candle** | Tap candle or **Grab the Candle** | `Enter` or `Space` |
+| **Lamp Lighting** | Move cursor over each of the 5 spouts | Touch & drag flame toward each spout | `W` `A` `S` `D` or `↑` `←` `↓` `→` |
+| **Finale View** | Drag to orbit 360°, scroll to zoom | One-finger orbit, pinch to zoom | Top toolbar **Sound On/Off** & **Restart** |
+
+---
+
+## 📦 Asset Optimization Footprint
+
+All runtime `.glb` models are exported with Draco mesh compression and WebP textures, decoded through a single preloaded `/draco/` WASM worker pool:
+
+| Asset File | Role | Draco + WebP Size | Before Compression |
+| :--- | :--- | :--- | :--- |
+| `public/models/kuthu_vilakku_blender.glb` | Peacock *Kuthu Vilakku*, sesame oil pool & 2-ply *thiri* wicks | **0.41 MB** | ~6.4 MB |
+| `public/models/saree_host_blender.glb` | Saree Host, jasmine garlands, jewelry & 72 viseme morph targets | **5.71 MB** | ~37.5 MB |
+| `public/models/temple_hall_blender.glb` | Dravidian temple mandapam, Lord Vinayagar, garlands & side lamps | **2.66 MB** | ~34.6 MB |
+| **Total Initial Payload** | **Combined 3D Ceremony Scene** | **8.78 MB** | **~78.5 MB (~89% smaller)** |
+
+---
+
+## 📂 Repository Structure
+
+```text
+├── index.html                        # Stage markup, preload hints, loader curtain & Krish CS watermark
+├── package.json                      # Dependencies & npm scripts
+├── vite.config.js                    # Manual vendor-three chunking & virtual:krish-logo resolver
+├── vercel.json                       # Vercel build & CDN cache headers
+├── .vercelignore                     # Excludes authoring sources & screenshots from deployment
+├── public/
+│   ├── assets/
+│   │   └── logo/                     # 👈 Drop your Krish CS logo image here (png/webp/svg/jpg)
+│   ├── draco/                        # Self-hosted Draco WASM decoder
+│   └── models/                       # Compressed runtime .glb assets
+├── src/
+│   ├── main.js                       # Phase state machine, preloader, pullback & camera choreography
+│   ├── style.css                     # Crimson & antique gold theme, spinner & bottom watermark
+│   ├── audio/
+│   │   └── ceremonyAudio.js          # Web Audio bell/flame synthesizer & SpeechSynthesis viseme driver
+│   └── scene/
+│       ├── gltfLoader.js             # Shared singleton GLTFLoader + preloaded DRACOLoader pool
+│       ├── candleAndFlame.js         # Beeswax candle + multi-zone GLSL flame shaders & glow halos
+│       ├── characterAnimator.js      # Skeletal IK, straight-to-bent candle offer & bend-down pickup
+│       ├── inauguralHall.js          # Temple hall loader, Chakra swirl, Poo Kolam, stand & god-rays
+│       ├── kuthuVilakku.js           # 5-spout flame anchors, spark bursts & oil/wick PBR tuning
+│       └── sareeSystem.js            # Host loader & anisotropy-safe PBR conditioning
+└── blender/
+    ├── hero_pipeline/                # Cycles/Rigify studio pipelines for Host, Vinayagar & Master
+    └── modules/                      # Modular bpy sculptors (Peacock lamp, Saree, Hair, Jewelry)
+```
+
+---
+
+## 🎨 Adding Your Custom Krish CS Logo
+
+An empty image folder is already wired for your brand mark:
+
+1. Place your logo file (e.g., `krish-cs.png`, `logo.webp`, or `logo.svg`) inside **`public/assets/logo/`**.
+2. `vite.config.js` (`virtual:krish-logo`) automatically detects the image at dev/build time and swaps it seamlessly into both the **Welcome Loading Curtain** and the persistent **Bottom Watermark**.
+
+---
+
+## 🚀 Local Development & Deployment
 
 ### Prerequisites
 - **Node.js** `>= 18` and **npm**
-- *(Optional, only to regenerate `.glb` assets from Python sources)* **Blender 5.3 LTS**
+- *(Optional, only to re-bake `.glb` assets from Python scripts)* **Blender 5.3 LTS**
 
 ### Run Locally
 ```bash
 npm install
 npm run dev
 ```
-Open the local Vite URL printed in the terminal (default `http://localhost:5173`), click **Begin Inaugural Ceremony**, and guide the candle flame to light all five spouts of the *Kuthu Vilakku*.
 
-### Production Build
+### Build & Preview Production Bundle
 ```bash
 npm run build
 npm run preview
 ```
 
-### Regenerating Blender 3D Assets *(Optional)*
-```powershell
-& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --python-exit-code 1 -P "blender/modules/build_peacock_lamp.py"
-& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --python-exit-code 1 -P "blender/hero_pipeline/build_host_hero.py"
-& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --python-exit-code 1 -P "blender/modules/hero_vinayagar_sculpt.py"
+### Deploy to Vercel
+```bash
+npx vercel --prod
 ```
 
 ---
 
-## Deploying to Vercel
+<div align="center">
 
-This project includes [`vercel.json`](vercel.json) and [`.vercelignore`](.vercelignore) so only the Vite frontend source and the three runtime `.glb` bundles are deployed:
-- **Via Git Integration:** Connect this GitHub repository in Vercel — framework (`vite`), build command (`npm run build`), and output directory (`dist`) are configured automatically.
-- **Via CLI:** Run `npx vercel --prod` from the repository root.
+**Made with ❤️ by Krish CS**
+
+</div>

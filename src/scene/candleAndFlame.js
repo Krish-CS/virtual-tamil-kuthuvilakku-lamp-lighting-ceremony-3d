@@ -52,7 +52,7 @@ const FLAME_FRAGMENT = /* glsl */ `
     col = mix(col, whiteCore, smoothstep(0.58, 0.06, h) * smoothstep(0.48, 0.0, radial));
     col = mix(col, blueBase, smoothstep(0.16, 0.0, h) * 0.45);
     float alpha = (1.0 - smoothstep(0.75, 1.0, h)) * smoothstep(0.0, 0.1, h) * flicker * uIntensity;
-    gl_FragColor = vec4(col * flicker * uIntensity * 1.38, clamp(alpha, 0.0, 1.0));
+    gl_FragColor = vec4(col * flicker * uIntensity * 1.72, clamp(alpha, 0.0, 1.0));
   }
 `;
 
@@ -100,7 +100,7 @@ export function createRealisticFlame({
   });
   const halo = new THREE.Sprite(haloMat);
   halo.position.y = height * 0.46;
-  halo.scale.set(height * 2.8, height * 3.1, 1);
+  halo.scale.set(height * 3.35, height * 3.65, 1);
   group.add(halo);
 
   let light = null;
@@ -117,7 +117,7 @@ export function createRealisticFlame({
       uniforms.uTime.value = time;
       uniforms.uIntensity.value = intensity;
       const flicker = 0.9 + 0.1 * Math.sin(time * 13.0 + seed);
-      haloMat.opacity = 0.74 * flicker * intensity;
+      haloMat.opacity = Math.min(1.0, 0.86 * flicker * intensity);
       if (light) {
         light.intensity = lightIntensity * flicker * intensity;
       }

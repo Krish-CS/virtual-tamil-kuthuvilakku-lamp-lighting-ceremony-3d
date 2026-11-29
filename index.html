@@ -9,6 +9,8 @@
       type="image/svg+xml"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23290b10'/%3E%3Cpath d='M32 10c6 10 10 16 10 23a10 10 0 1 1-20 0c0-7 4-13 10-23z' fill='%23ffca4d'/%3E%3C/svg%3E"
     />
+    <link rel="preload" href="/draco/draco_decoder.wasm" as="fetch" crossorigin />
+    <link rel="preload" href="/models/kuthu_vilakku_blender.glb" as="fetch" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -59,70 +61,91 @@
           aria-label="Interactive 3D ceremonial hall, saree host, and brass Kuthu Vilakku lamp"
         ></canvas>
 
-        <!-- Opening welcome gate (ensures browser speech & audio unlock cleanly) -->
+        <!-- Auspicious initial loading curtain -->
         <section
-          id="welcome-overlay"
-          class="welcome-overlay"
-          aria-labelledby="welcome-heading"
+          id="ceremony-loader"
+          class="ceremony-loader"
+          aria-labelledby="loader-heading"
         >
-          <div class="welcome-card">
-            <p class="ceremony-eyebrow">Auspicious Welcome</p>
-            <h2 id="welcome-heading">Lighting of the Kuthu Vilakku</h2>
-            <p class="welcome-desc">
-              Step into the decorated ceremonial hall. Our host will welcome you,
-              offer the sacred candle up close, and invite you to light all five
-              directions of the brass Kuthu Vilakku.
-            </p>
-            <button type="button" id="btn-start" class="primary-cta">
-              Begin Inaugural Ceremony
-            </button>
+          <div class="loader-card">
+            <div class="loader-emblem-row">
+              <progress aria-label="Loading ceremony resources" class="loading-spinner"></progress>
+            </div>
+            <p class="ceremony-eyebrow">Auspicious Beginning</p>
+            <h2 id="loader-heading">Welcome to the Inauguration</h2>
+            <p id="loader-status" class="loader-status">Inauguration is beginning…</p>
+
+            <div class="loader-progress-wrap">
+              <progress
+                id="loader-progress-bar"
+                class="loader-progress-bar"
+                value="5"
+                max="100"
+                aria-label="Scene download progress"
+              ></progress>
+              <span id="loader-percent" class="loader-percent">5%</span>
+            </div>
+
+            <div class="loader-credit">
+              <span class="credit-text">
+                Made with
+                <svg class="heart-svg" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24">
+                  <defs>
+                    <linearGradient id="goldHeartLoader" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#fff4b8" />
+                      <stop offset="50%" stop-color="#ffd264" />
+                      <stop offset="100%" stop-color="#c88214" />
+                    </linearGradient>
+                  </defs>
+                  <path fill="url(#goldHeartLoader)" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+                </svg>
+                <span class="visually-hidden">love</span> by <strong class="krish-brand-name">Krish CS</strong>
+              </span>
+              <span class="krish-logo-frame" data-logo-slot>
+                <img class="krish-logo-img" alt="Krish CS" width="98" height="38" hidden />
+                <svg class="krish-logo-fallback" viewBox="0 0 36 36" aria-hidden="true">
+                  <circle cx="18" cy="18" r="16" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.65" />
+                  <path d="M18 6c3.8 5.8 6.4 9.8 6.4 14.2a6.4 6.4 0 1 1-12.8 0C11.6 15.8 14.2 11.8 18 6z" fill="currentColor" opacity="0.88" />
+                </svg>
+              </span>
+            </div>
           </div>
         </section>
 
-        <!-- Interactive HUD -->
+        <!-- Minimal Interactive HUD (shows only Grab the Candle when offering) -->
         <div id="interaction-hud" class="interaction-hud" hidden>
-          <div class="prompt-pill" id="prompt-pill">
-            <span class="pulse-gem" aria-hidden="true"></span>
-            <span id="prompt-text">Touch or click the candle to grab it</span>
-          </div>
-
-          <div id="lamp-progress" class="lamp-progress" hidden>
-            <div class="lamp-progress-header">
-              <span>Kuthu Vilakku Directions Lit</span>
-              <span id="wicks-count">0 / 5</span>
-            </div>
-            <div class="wick-dots" aria-hidden="true">
-              <span class="wick-dot" data-wick="0"></span>
-              <span class="wick-dot" data-wick="1"></span>
-              <span class="wick-dot" data-wick="2"></span>
-              <span class="wick-dot" data-wick="3"></span>
-              <span class="wick-dot" data-wick="4"></span>
-            </div>
-          </div>
-
           <div class="accessible-actions">
             <button type="button" id="btn-grab-candle" class="action-cta" hidden>
               Grab the Candle
             </button>
           </div>
         </div>
-
-        <!-- Live ceremonial dialogue caption -->
-        <div class="caption-dock" aria-live="polite" aria-atomic="true">
-          <div id="caption-box" class="caption-box" hidden>
-            <span class="speaker-tag" id="speaker-tag">Host</span>
-            <p id="caption-text"></p>
-          </div>
-        </div>
-
-        <!-- Grand completion banner -->
-        <aside id="celebration-banner" class="celebration-banner" hidden aria-live="polite">
-          <p class="celebration-title">Kuthu Vilakku Illuminated in All Directions</p>
-          <p class="celebration-sub">
-            May this auspicious light fill the ceremonial hall with warmth, joy, and brilliance.
-          </p>
-        </aside>
       </main>
+
+      <!-- Persistent bottom-right Krish CS watermark across every stage of the web app -->
+      <footer class="krish-watermark" aria-label="Creator watermark">
+        <span class="watermark-text">
+          Made with
+          <svg class="heart-svg" aria-hidden="true" width="13" height="13" viewBox="0 0 24 24">
+            <defs>
+              <linearGradient id="goldHeartWatermark" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fff4b8" />
+                <stop offset="50%" stop-color="#ffd264" />
+                <stop offset="100%" stop-color="#c88214" />
+              </linearGradient>
+            </defs>
+            <path fill="url(#goldHeartWatermark)" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+          </svg>
+          <span class="visually-hidden">love</span> by <strong class="krish-brand-name">Krish CS</strong>
+        </span>
+        <span class="krish-logo-frame krish-logo-frame--sm" data-logo-slot>
+          <img class="krish-logo-img" alt="Krish CS" width="62" height="24" hidden />
+          <svg class="krish-logo-fallback" viewBox="0 0 36 36" aria-hidden="true">
+            <circle cx="18" cy="18" r="16" fill="none" stroke="currentColor" stroke-width="1.6" opacity="0.65" />
+            <path d="M18 6c3.8 5.8 6.4 9.8 6.4 14.2a6.4 6.4 0 1 1-12.8 0C11.6 15.8 14.2 11.8 18 6z" fill="currentColor" opacity="0.9" />
+          </svg>
+        </span>
+      </footer>
     </div>
 
     <script type="module" src="/src/main.js"></script>

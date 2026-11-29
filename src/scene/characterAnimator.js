@@ -443,26 +443,26 @@ export class CharacterAnimator {
         new THREE.Vector3(-1, 0, 0),
         ikAlpha
       );
-      // Right hand carries lit candle forward & upright
+      // Right hand carries lit candle gracefully close to chest with natural bent elbow
       this._solveArmIK(
         'Right',
-        new THREE.Vector3(-0.10, 1.26, 0.34),
-        new THREE.Vector3(-0.28, 1.16, 0.02),
+        new THREE.Vector3(-0.12, 1.235, 0.285),
+        new THREE.Vector3(-0.21, 1.13, -0.03),
         new THREE.Vector3(0, 1, 0),       // thumb UP -> candle vertical
         new THREE.Vector3(0.45, 0.1, 0.88),
         new THREE.Vector3(0.88, 0, -0.45),
         ikAlpha
       );
-      this._setGripFingers(0.75, 'Right');
+      this._setGripFingers(0.78, 'Right');
       this._setGripFingers(0.12, 'Left');
     } else if (phase === 'OFFER_CANDLE') {
       const microFloat = Math.sin(time * 1.8) * 0.008;
 
-      this._poseBone('Spine', 0.02, 0.04, 0, 0.14);
+      this._poseBone('Spine', 0.02, 0.0, 0, 0.14);
       this._poseBone('Spine1', 0.01 + breath * 0.01, 0, 0, 0.14);
-      this._poseBone('Spine2', 0.01, 0.03, 0, 0.14);
-      this._poseBone('Neck', 0.01, -0.04, 0, 0.14);
-      this._poseBone('Head', 0.02, -0.05, 0, 0.14);
+      this._poseBone('Spine2', 0.01, 0.0, 0, 0.14);
+      this._poseBone('Neck', 0.01, 0.0, 0, 0.14);
+      this._poseBone('Head', 0.02, 0.0, 0, 0.14);
 
       this._solveArmIK(
         'Left',
@@ -473,17 +473,18 @@ export class CharacterAnimator {
         new THREE.Vector3(-1, 0, 0),
         ikAlpha
       );
-      // Full host extends right hand gracefully forward offering the lit candle toward Sir
+      // Facing straight forward: upper arm hangs straight down beside chest from shoulder,
+      // elbow bends ~90 degrees inward & forward so forearm + hand visibly offer the upright candle
       this._solveArmIK(
         'Right',
-        new THREE.Vector3(0.03, 1.31 + microFloat, 0.45),
-        new THREE.Vector3(-0.30, 1.16, 0.16),
+        new THREE.Vector3(-0.065, 1.24 + microFloat, 0.275),
+        new THREE.Vector3(-0.24, 1.13, -0.02),
         new THREE.Vector3(0, 1, 0),          // thumb straight UP -> candle upright
-        new THREE.Vector3(0.62, 0.12, 0.77), // fingers aligned forward along forearm -> zero wrist crease
-        new THREE.Vector3(0.77, -0.05, -0.62), // palm cradling candle cleanly
+        new THREE.Vector3(0.54, 0.10, 0.83), // fingers extend naturally forward from bent forearm
+        new THREE.Vector3(0.83, -0.04, -0.54), // palm cradling candle cleanly
         ikAlpha
       );
-      this._setGripFingers(0.92, 'Right');
+      this._setGripFingers(0.90, 'Right');
       this._setGripFingers(0.12, 'Left');
     } else {
       // Relaxed standing pose beside Kuthu Vilakku

@@ -1,7 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
-import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import { loadGLB, downgradePhysicalToStandard } from './gltfLoader.js';
 import { getGlowHaloTexture } from './candleAndFlame.js';
 
 let sharedBokehTex = null;
@@ -275,71 +273,150 @@ function createCurvedPetalGeometry() {
 }
 
 /**
- * Creates a soft glossy planar floor reflection sheen so lights, pillars, urns,
- * and the central Kuthu Vilakku reflect across the granite floor underneath the Kolam.
+ * Creates a circular antique-brown & burnished-gold sacred Chakra (Prabhavali wheel)
+ * with pure alpha transparency outside the rim, mounted centered behind Vinayagar's top crown
+ * so it swirls smoothly in place without disturbing the stationary rear sanctum wall.
  */
-function createFloorReflector(centerPos) {
-  const floorReflectorShader = {
-    name: 'GraniteFloorReflectorShader',
-    uniforms: {
-      color: { value: null },
-      tDiffuse: { value: null },
-      textureMatrix: { value: null },
-      uStrength: { value: 0.88 },
-    },
-    vertexShader: /* glsl */ `
-      uniform mat4 textureMatrix;
-      varying vec4 vUv;
-      varying vec2 vLocalPos;
-      void main() {
-        vLocalPos = position.xy;
-        vUv = textureMatrix * vec4(position, 1.0);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform vec3 color;
-      uniform sampler2D tDiffuse;
-      uniform float uStrength;
-      varying vec4 vUv;
-      varying vec2 vLocalPos;
+function createVinayagarCrownChakra() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  const cx = 256;
+  const cy = 256;
 
-      vec3 sampleSatinBlur(vec2 uv) {
-        float o = 0.0032;
-        vec3 acc = texture2D(tDiffuse, uv).rgb * 0.36;
-        acc += texture2D(tDiffuse, clamp(uv + vec2( o,  o), 0.002, 0.998)).rgb * 0.16;
-        acc += texture2D(tDiffuse, clamp(uv + vec2(-o,  o), 0.002, 0.998)).rgb * 0.16;
-        acc += texture2D(tDiffuse, clamp(uv + vec2( o, -o), 0.002, 0.998)).rgb * 0.16;
-        acc += texture2D(tDiffuse, clamp(uv + vec2(-o, -o), 0.002, 0.998)).rgb * 0.16;
-        return acc;
-      }
+  ctx.clearRect(0, 0, 512, 512);
 
-      void main() {
-        vec2 projUv = clamp(vUv.xy / max(0.0001, vUv.w), 0.002, 0.998);
-        vec3 refl = sampleSatinBlur(projUv);
-        float lum = dot(refl, vec3(0.2126, 0.7152, 0.0722));
-        float rFade = 1.0 - smoothstep(1.9, 4.15, length(vLocalPos));
-        float alpha = clamp(lum * 0.36 + 0.06, 0.06, 0.28) * uStrength * rFade;
-        gl_FragColor = vec4(refl * color, alpha);
-      }
-    `,
-  };
+  // Rich temple brown-bronze disk gradient clipped cleanly inside outer radius
+  const discGrad = ctx.createRadialGradient(cx, cy, 24, cx, cy, 236);
+  discGrad.addColorStop(0.0, 'rgba(130, 62, 16, 0.96)');
+  discGrad.addColorStop(0.45, 'rgba(92, 38, 10, 0.96)');
+  discGrad.addColorStop(0.84, 'rgba(66, 24, 6, 0.95)');
+  discGrad.addColorStop(0.95, 'rgba(54, 18, 4, 0.86)');
+  discGrad.addColorStop(1.0, 'rgba(40, 12, 2, 0.0)');
+  ctx.fillStyle = discGrad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 236, 0, Math.PI * 2);
+  ctx.fill();
 
-  const reflector = new Reflector(new THREE.CircleGeometry(4.2, 48), {
-    color: new THREE.Color(1.04, 0.92, 0.75),
-    textureWidth: 384,
-    textureHeight: 384,
-    multisample: 0,
-    clipBias: 0.003,
-    shader: floorReflectorShader,
+  // Outer scalloped Sudarshana flame-petal crown rim
+  const petalCount = 24;
+  for (let i = 0; i < petalCount; i++) {
+    const a = (i / petalCount) * Math.PI * 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(a);
+
+    ctx.beginPath();
+    ctx.moveTo(-12, -206);
+    ctx.quadraticCurveTo(0, -248, 12, -206);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(116, 52, 14, 0.96)';
+    ctx.fill();
+    ctx.lineWidth = 3.2;
+    ctx.strokeStyle = 'rgba(255, 206, 102, 0.92)';
+    ctx.stroke();
+
+    // Inner bright gold bead at each scallop
+    ctx.beginPath();
+    ctx.arc(0, -214, 3.8, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffd978';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Concentric antique-gold borders & dark bronze troughs
+  for (const [r, w, stroke] of [
+    [206, 7.5, '#f2b84c'],
+    [194, 3.0, '#ffd983'],
+    [142, 6.0, '#e39e32'],
+    [92, 4.5, '#ffd470'],
+  ]) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.lineWidth = w;
+    ctx.strokeStyle = stroke;
+    ctx.stroke();
+  }
+
+  // 16 ornate radial spokes so swirling motion reads clearly & majestically
+  const spokes = 16;
+  for (let i = 0; i < spokes; i++) {
+    const a = (i / spokes) * Math.PI * 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(a);
+
+    // Tapered bronze-gold mandala petal spoke
+    ctx.beginPath();
+    ctx.moveTo(0, -94);
+    ctx.quadraticCurveTo(15, -148, 0, -196);
+    ctx.quadraticCurveTo(-15, -148, 0, -94);
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(224, 152, 48, 0.56)' : 'rgba(154, 78, 22, 0.65)';
+    ctx.fill();
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = '#ffd67a';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex,
+    emissiveMap: tex,
+    emissive: new THREE.Color('#7a3e10'),
+    emissiveIntensity: 0.24,
+    roughness: 0.44,
+    metalness: 0.42,
+    transparent: true,
+    alphaTest: 0.04,
+    depthWrite: true,
+    side: THREE.DoubleSide,
   });
-  reflector.material.transparent = true;
-  reflector.material.depthWrite = false;
-  reflector.material.blending = THREE.NormalBlending;
-  reflector.rotation.x = -Math.PI / 2;
-  reflector.position.set(centerPos.x, 0.004, centerPos.z);
-  reflector.renderOrder = 1;
-  return reflector;
+
+  // Centered directly behind upper crown of Lord Vinayagar (crown top y=2.20, halo z=-5.13, rear wall z=-5.40)
+  const chakra = new THREE.Mesh(new THREE.CircleGeometry(0.49, 48), mat);
+  chakra.name = 'VinayagarCrownChakra';
+  chakra.position.set(0.0, 2.04, -5.18);
+  chakra.renderOrder = 2;
+  return chakra;
+}
+
+/**
+ * Creates a lightweight satin golden granite reflection disc underneath the Kolam.
+ */
+function createFloorSheenDisc(centerPos) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createRadialGradient(128, 128, 8, 128, 128, 124);
+  grad.addColorStop(0.0, 'rgba(255, 226, 150, 0.58)');
+  grad.addColorStop(0.32, 'rgba(248, 192, 92, 0.38)');
+  grad.addColorStop(0.68, 'rgba(196, 118, 48, 0.16)');
+  grad.addColorStop(1.0, 'rgba(120, 62, 24, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    opacity: 0.92,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(4.2, 36), mat);
+  disc.rotation.x = -Math.PI / 2;
+  disc.position.set(centerPos.x, 0.004, centerPos.z);
+  disc.renderOrder = 1;
+  disc.matrixAutoUpdate = false;
+  disc.updateMatrix();
+  return disc;
 }
 
 const GODRAY_VERTEX = /* glsl */ `
@@ -365,12 +442,12 @@ const GODRAY_FRAGMENT = /* glsl */ `
   void main() {
     vec3 n = normalize(vNormalView);
     vec3 v = normalize(vViewPos);
-    float fresnel = pow(abs(dot(n, v)), 1.75);
+    float fresnel = pow(abs(dot(n, v)), 1.25);
     float verticalFade = smoothstep(0.0, 0.36, vUv.y) * smoothstep(1.0, 0.72, vUv.y);
     float streaks = 0.64
       + 0.22 * sin(vUv.x * 25.1327 + uTime * 0.42 + uSeed)
       + 0.14 * sin(vUv.x * 43.9823 - uTime * 0.28 + uSeed * 1.7);
-    vec3 col = mix(vec3(1.0, 0.66, 0.22), vec3(1.0, 0.93, 0.68), vUv.y);
+    vec3 col = mix(vec3(1.0, 0.68, 0.24), vec3(1.0, 0.94, 0.72), vUv.y);
     float alpha = clamp(fresnel * verticalFade * streaks * uOpacity, 0.0, 1.0);
     gl_FragColor = vec4(col, alpha);
   }
@@ -385,11 +462,11 @@ function createSanctumGodRays() {
   group.name = 'SanctumGodRays';
 
   const specs = [
-    { pos: [0.0, 2.22, -2.05], rot: [0.22, 0.0, 0.0], topR: 0.34, botR: 1.32, h: 2.9, baseOpacity: 0.068 },
-    { pos: [-0.46, 2.18, -1.92], rot: [0.18, 0.0, -0.22], topR: 0.17, botR: 0.76, h: 2.7, baseOpacity: 0.056 },
-    { pos: [0.46, 2.18, -1.92], rot: [0.18, 0.0, 0.22], topR: 0.17, botR: 0.76, h: 2.7, baseOpacity: 0.056 },
-    { pos: [0.0, 2.08, -2.55], rot: [0.14, 0.0, 0.0], topR: 0.28, botR: 1.06, h: 2.8, baseOpacity: 0.062 },
-    { pos: [0.0, 2.26, -1.48], rot: [0.26, 0.0, 0.0], topR: 0.14, botR: 0.62, h: 2.4, baseOpacity: 0.052 },
+    { pos: [0.0, 2.22, -2.05], rot: [0.22, 0.0, 0.0], topR: 0.34, botR: 1.32, h: 2.9, baseOpacity: 0.092 },
+    { pos: [-0.46, 2.18, -1.92], rot: [0.18, 0.0, -0.22], topR: 0.17, botR: 0.76, h: 2.7, baseOpacity: 0.075 },
+    { pos: [0.46, 2.18, -1.92], rot: [0.18, 0.0, 0.22], topR: 0.17, botR: 0.76, h: 2.7, baseOpacity: 0.075 },
+    { pos: [0.0, 2.08, -2.55], rot: [0.14, 0.0, 0.0], topR: 0.28, botR: 1.06, h: 2.8, baseOpacity: 0.084 },
+    { pos: [0.0, 2.26, -1.48], rot: [0.26, 0.0, 0.0], topR: 0.14, botR: 0.62, h: 2.4, baseOpacity: 0.068 },
   ];
 
   const beams = specs.map((s, idx) => {
@@ -421,7 +498,7 @@ function createSanctumGodRays() {
   return {
     group,
     update(time, celebrationBoost) {
-      const mult = 0.55 + celebrationBoost * 1.15;
+      const mult = 0.65 + celebrationBoost * 0.85;
       for (const b of beams) {
         b.uniforms.uTime.value = time;
         b.uniforms.uOpacity.value = b.baseOpacity * mult;
@@ -436,7 +513,7 @@ function createSanctumGodRays() {
  * Tamil Lotus Kolam, curved loose flower petals, glowing side lamp flames,
  * overhead chandeliers, sanctum volumetric god-rays, and circular golden bokeh.
  */
-export async function createInauguralHall() {
+export async function createInauguralHall(onProgress, { isMobile = false } = {}) {
   const root = new THREE.Group();
   root.name = 'InauguralHall';
 
@@ -444,13 +521,7 @@ export async function createInauguralHall() {
   const bokehTex = getSoftBokehTexture();
 
   // 1. Load 360-degree Blender-crafted Dravidian Temple Hall
-  const loader = new GLTFLoader();
-  const draco = new DRACOLoader();
-  draco.setDecoderPath('/draco/');
-  loader.setDRACOLoader(draco);
-  const gltf = await new Promise((resolve, reject) => {
-    loader.load('/models/temple_hall_blender.glb', resolve, undefined, reject);
-  });
+  const gltf = await loadGLB('/models/temple_hall_blender.glb', onProgress);
   const hallModel = gltf.scene;
   hallModel.name = 'TempleHallBlender';
 
@@ -503,24 +574,26 @@ export async function createInauguralHall() {
       const isHalo = obj.name?.includes('Prabhavali');
       const isMandala = obj.name?.includes('Mandala');
       const tuneMat = (m) => {
-        const outMat = shouldSway ? attachGarlandWindShader(m) : m;
+        const base = downgradePhysicalToStandard(m);
+        const outMat = shouldSway && !isMobile ? attachGarlandWindShader(base) : base;
         if (isDeity) {
           outMat.envMapIntensity = 0.92;
           if (outMat.emissiveIntensity !== undefined) {
             outMat.emissiveIntensity = Math.min(outMat.emissiveIntensity, 0.22);
           }
         } else if (isMandala) {
-          outMat.envMapIntensity = 1.25;
+          // Keep the Garbhagriha back-wall mandala stationary & richly lit
+          outMat.envMapIntensity = 1.15;
           if (outMat.emissiveIntensity !== undefined) {
-            outMat.emissiveIntensity = Math.max(outMat.emissiveIntensity ?? 0.6, 0.82);
+            outMat.emissiveIntensity = Math.min(Math.max(outMat.emissiveIntensity ?? 0.65, 0.72), 0.95);
           }
         } else if (isHalo) {
-          outMat.envMapIntensity = 1.05;
+          outMat.envMapIntensity = 1.2;
           if (outMat.emissiveIntensity !== undefined) {
-            outMat.emissiveIntensity = Math.min(outMat.emissiveIntensity, 0.55);
+            outMat.emissiveIntensity = Math.min(outMat.emissiveIntensity, 0.65);
           }
         } else {
-          outMat.envMapIntensity = 1.15;
+          outMat.envMapIntensity = 1.25;
         }
         return outMat;
       };
@@ -530,32 +603,33 @@ export async function createInauguralHall() {
         obj.material = tuneMat(obj.material);
       }
 
-      if (isMandala && obj.geometry) {
-        obj.geometry.computeBoundingBox();
-        const box = obj.geometry.boundingBox;
-        if (box) {
-          const cx = (box.min.x + box.max.x) * 0.5;
-          const cy = (box.min.y + box.max.y) * 0.5;
-          const cz = (box.min.z + box.max.z) * 0.5;
-          obj.geometry.translate(-cx, -cy, -cz);
-          obj.position.set(cx, cy, cz);
-          mandalaPivots.push(obj);
-        }
+      if (isMandala) {
+        // Keep the main back wall completely still (do NOT add to rotating mandalaPivots!)
+        obj.rotation.set(0, 0, 0);
       }
+      obj.matrixAutoUpdate = false;
+      obj.updateMatrix();
     }
   });
   root.add(hallModel);
 
-  // 2. Glossy Granite Floor Planar Reflection Sheen (under Kolam)
+  // Dedicated circular brown-bronze & gold chakra centered behind Vinayagar's top crown
+  const crownChakra = createVinayagarCrownChakra();
+  root.add(crownChakra);
+  mandalaPivots.push(crownChakra);
+
+  // 2. Satin Granite Floor Reflection Sheen (zero 2x full-scene Reflector pass)
   const lampMountPosition = new THREE.Vector3(0, 0.008, -0.35);
-  const floorReflector = createFloorReflector(lampMountPosition);
-  root.add(floorReflector);
+  const floorSheen = createFloorSheenDisc(lampMountPosition);
+  root.add(floorSheen);
 
   // 3. Sharp Crimson-Ochre & Ivory Rice-Flour Tamil Lotus Kolam (radius = 1.28m)
+  const kolamTex = createKolamTexture();
+  kolamTex.anisotropy = isMobile ? 2 : 4;
   const kolam = new THREE.Mesh(
-    new THREE.CircleGeometry(1.28, 72),
+    new THREE.CircleGeometry(1.28, isMobile ? 40 : 56),
     new THREE.MeshStandardMaterial({
-      map: createKolamTexture(),
+      map: kolamTex,
       transparent: true,
       roughness: 0.56,
       metalness: 0.02,
@@ -569,6 +643,8 @@ export async function createInauguralHall() {
   kolam.rotation.x = -Math.PI / 2;
   kolam.position.set(lampMountPosition.x, 0.008, lampMountPosition.z);
   kolam.renderOrder = 2;
+  kolam.matrixAutoUpdate = false;
+  kolam.updateMatrix();
   root.add(kolam);
 
   // 4. Scattered Curved Rose & Marigold Petals around Kolam
@@ -581,12 +657,11 @@ export async function createInauguralHall() {
   ];
   const dummy = new THREE.Object3D();
   petalMats.forEach((pmat, mIdx) => {
-    const count = 48;
+    const count = isMobile ? 16 : 32;
     const inst = new THREE.InstancedMesh(petalGeo, pmat, count);
     inst.renderOrder = 3;
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
-      // Concentrate gently near base ring while keeping outer Kolam scallops crisp
       const bias = Math.random() < 0.38 ? Math.random() * 0.24 : 0.24 + Math.random() * 0.74;
       const r = 0.44 + bias;
       dummy.position.set(
@@ -604,27 +679,22 @@ export async function createInauguralHall() {
       inst.setMatrixAt(i, dummy.matrix);
     }
     inst.instanceMatrix.needsUpdate = true;
+    inst.matrixAutoUpdate = false;
+    inst.updateMatrix();
     root.add(inst);
   });
 
-  // Note: Photorealistic 3D multi-petal Poo Kolam clusters (TH_Poo_Kolam_Flowers)
-  // sit directly in the Kolam negative spaces via temple_hall_blender.glb!
-
   // 5b. Ornate Sacred 24K Temple Brass Ceremonial Candle Stand (Deepastambham / Vilakku Pedestal)
-  // Mirror-polished high-specular 24K temple brass (MeshPhysicalMaterial with clearcoat lacquer sheen)
   const candleMountPosition = new THREE.Vector3(-1.45, 0.72, 0.45);
   const candleStandGroup = new THREE.Group();
   candleStandGroup.name = 'CandleWallStand';
   candleStandGroup.position.set(candleMountPosition.x, 0, candleMountPosition.z);
 
-  const templeBrassMat = new THREE.MeshPhysicalMaterial({
+  const templeBrassMat = new THREE.MeshStandardMaterial({
     color: 0xffd152,
-    metalness: 0.96,
+    metalness: 0.94,
     roughness: 0.12,
-    clearcoat: 0.55,
-    clearcoatRoughness: 0.08,
-    reflectivity: 0.95,
-    envMapIntensity: 1.5,
+    envMapIntensity: 1.62,
   });
   const goldMat = templeBrassMat;
 
@@ -1055,19 +1125,35 @@ export async function createInauguralHall() {
     candleStandGroup.add(instBase);
   });
 
-  // Dedicated warm golden accent light illuminating the ornate 24K brass stand & floral garland
-  const standSpotLight = new THREE.PointLight(0xffdf88, 1.85, 3.8, 1.4);
-  standSpotLight.position.set(candleMountPosition.x + 0.42, 1.25, candleMountPosition.z + 0.58);
-  root.add(standSpotLight);
+  // Warm hall + sanctum illumination lights (2 lights cleanly balanced for glow + 60fps shader speed)
+  const hallMainLight = new THREE.PointLight(0xffd082, 2.0, 12.5, 1.25);
+  hallMainLight.position.set(-0.55, 2.15, 0.35);
+  root.add(hallMainLight);
 
-  const standFillLight = new THREE.PointLight(0xffa840, 1.1, 2.8, 1.6);
-  standFillLight.position.set(candleMountPosition.x - 0.38, 0.65, candleMountPosition.z + 0.48);
-  root.add(standFillLight);
+  const sanctumLight = new THREE.PointLight(0xffbe66, 0.85, 8.5, 1.45);
+  sanctumLight.position.set(0.0, 2.25, -4.35);
+  root.add(sanctumLight);
 
+  candleStandGroup.matrixAutoUpdate = false;
+  candleStandGroup.updateMatrix();
   root.add(candleStandGroup);
 
-  const diyaFlameMat = new THREE.MeshBasicMaterial({ color: '#ffea94' });
-  const diyaFlames = [];
+  // HDR emissive luminance (>1.0) so all 28 diya flames catch soft UnrealBloomPass halation
+  const diyaFlameMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.42, 1.16, 0.42) });
+  const sharedDiyaHaloMat = new THREE.SpriteMaterial({
+    map: haloTex,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    opacity: 0.86,
+  });
+  const sharedLanternHaloMat = new THREE.SpriteMaterial({
+    map: haloTex,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    opacity: 0.88,
+  });
   const diyaHalos = [];
 
   const flameCoords = [];
@@ -1075,14 +1161,14 @@ export async function createInauguralHall() {
     const a = (i / 8) * Math.PI * 2 + 0.38;
     const dx = lampMountPosition.x + Math.cos(a) * 1.22;
     const dz = lampMountPosition.z + Math.sin(a) * 1.22;
-    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.02, 0.022, 14), goldMat);
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.02, 0.022, 10), goldMat);
     bowl.position.set(dx, 0.013, dz);
+    bowl.matrixAutoUpdate = false;
+    bowl.updateMatrix();
     root.add(bowl);
     flameCoords.push(new THREE.Vector3(dx, 0.038, dz));
   }
 
-  // Tops of 4 Blender-placed side standing lamps (exact raycasted Blender Z & wick ring radius):
-  // Foreground lamps: Three.js (±1.76, 1.189, +0.30, r=0.189) | Sanctuary landing lamps: (±1.28, 1.389, -3.16, r=0.175)
   for (const [lx, ly, lz, wr] of [
     [-1.76, 1.189, 0.30, 0.189],
     [1.76, 1.189, 0.30, 0.189],
@@ -1097,28 +1183,29 @@ export async function createInauguralHall() {
     }
   }
 
-  for (const fc of flameCoords) {
-    const fCone = new THREE.Mesh(new THREE.ConeGeometry(0.013, 0.042, 8), diyaFlameMat);
-    fCone.position.copy(fc);
-    root.add(fCone);
-    diyaFlames.push(fCone);
+  // Batch all 28 small diya flame cones into 1 InstancedMesh (saves 27 draw calls!)
+  const diyaFlamesInstanced = new THREE.InstancedMesh(
+    new THREE.ConeGeometry(0.013, 0.042, 6),
+    diyaFlameMat,
+    flameCoords.length
+  );
+  const flameDummy = new THREE.Object3D();
+  flameCoords.forEach((fc, idx) => {
+    flameDummy.position.copy(fc);
+    flameDummy.scale.set(1, 1, 1);
+    flameDummy.updateMatrix();
+    diyaFlamesInstanced.setMatrixAt(idx, flameDummy.matrix);
 
-    const dSp = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: haloTex,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        opacity: 0.76,
-      })
-    );
+    const dSp = new THREE.Sprite(sharedDiyaHaloMat);
     dSp.position.set(fc.x, fc.y + 0.014, fc.z);
     dSp.scale.set(0.26, 0.26, 1);
     root.add(dSp);
     diyaHalos.push(dSp);
-  }
+  });
+  diyaFlamesInstanced.instanceMatrix.needsUpdate = true;
+  root.add(diyaFlamesInstanced);
 
-  // 6. Warm Overhead Temple Lantern Chandeliers + 4-Quadrant Hall Lights
+  // 6. Warm Overhead Temple Lantern Chandeliers
   const lanternPositions = [
     new THREE.Vector3(-1.6, 2.85, -0.45),
     new THREE.Vector3(0.0, 2.92, -0.35),
@@ -1126,42 +1213,35 @@ export async function createInauguralHall() {
     new THREE.Vector3(0.0, 2.75, -2.1),
     new THREE.Vector3(0.0, 2.72, 2.1),
   ];
-  const hallLights = [];
   const lanternHalos = [];
+  const orbMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.38, 1.24, 0.82) });
+  const chainGeo = new THREE.CylinderGeometry(0.008, 0.008, 0.85, 6);
+  const capGeo = new THREE.ConeGeometry(0.095, 0.07, 10);
+  const orbGeo = new THREE.SphereGeometry(0.058, 10, 8);
   for (const lp of lanternPositions) {
-    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.85, 6), goldMat);
+    const chain = new THREE.Mesh(chainGeo, goldMat);
     chain.position.set(lp.x, lp.y + 0.42, lp.z);
+    chain.matrixAutoUpdate = false;
+    chain.updateMatrix();
     root.add(chain);
 
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.07, 12), goldMat);
+    const cap = new THREE.Mesh(capGeo, goldMat);
     cap.position.set(lp.x, lp.y + 0.05, lp.z);
+    cap.matrixAutoUpdate = false;
+    cap.updateMatrix();
     root.add(cap);
 
-    const orb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.058, 12, 10),
-      new THREE.MeshBasicMaterial({ color: '#fff6da' })
-    );
+    const orb = new THREE.Mesh(orbGeo, orbMat);
     orb.position.copy(lp);
+    orb.matrixAutoUpdate = false;
+    orb.updateMatrix();
     root.add(orb);
 
-    const sp = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: haloTex,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        opacity: 0.82,
-      })
-    );
+    const sp = new THREE.Sprite(sharedLanternHaloMat);
     sp.position.copy(lp);
     sp.scale.set(0.72, 0.72, 1);
     root.add(sp);
     lanternHalos.push(sp);
-
-    const pt = new THREE.PointLight(0xffcb7c, 1.35, 11.5, 1.35);
-    pt.position.set(lp.x, lp.y - 0.18, lp.z);
-    root.add(pt);
-    hallLights.push(pt);
   }
 
   // 7. Volumetric Sanctum Golden God-Ray Shafts behind the Peacock Kuthu Vilakku
@@ -1192,27 +1272,63 @@ export async function createInauguralHall() {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const mat = new THREE.PointsMaterial({
-      size,
-      map: bokehTex,
-      alphaTest: 0.005,
+    geo.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
+
+    const riseRate = size < 0.1 ? 0.11 : 0.045;
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uMap: { value: bokehTex },
+        uTime: { value: 0 },
+        uOpacity: { value: opacityBase },
+        uSize: { value: size * 390 },
+        uYMin: { value: yMin },
+        uYSpan: { value: Math.max(0.1, yMax - yMin) },
+        uRiseRate: { value: riseRate },
+      },
+      vertexShader: /* glsl */ `
+        attribute float aPhase;
+        attribute vec3 color;
+        uniform float uTime;
+        uniform float uSize;
+        uniform float uYMin;
+        uniform float uYSpan;
+        uniform float uRiseRate;
+        varying vec3 vColor;
+        void main() {
+          vColor = color;
+          vec3 p = position;
+          p.y = uYMin + mod((p.y - uYMin) + uTime * uRiseRate, uYSpan);
+          p.x += sin(uTime * 0.85 + aPhase) * 0.045;
+          vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * mvPos;
+          gl_PointSize = clamp(uSize / max(0.35, -mvPos.z), 2.0, 48.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D uMap;
+        uniform float uOpacity;
+        varying vec3 vColor;
+        void main() {
+          vec4 tex = texture2D(uMap, gl_PointCoord);
+          if (tex.a < 0.01) discard;
+          gl_FragColor = vec4(vColor * tex.rgb * 1.22, tex.a * uOpacity);
+        }
+      `,
       transparent: true,
-      opacity: opacityBase,
-      vertexColors: true,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-      sizeAttenuation: true,
     });
     const pts = new THREE.Points(geo, mat);
     pts.renderOrder = 6;
+    pts.frustumCulled = false;
     root.add(pts);
-    return { geo, mat, phase, count, yMin, yMax, opacityBase };
+    return { mat, opacityBase };
   }
 
   const fineSparkles = createBokehSystem({
-    count: 185,
-    size: 0.068,
-    opacityBase: 0.56,
+    count: isMobile ? 75 : 150,
+    size: 0.072,
+    opacityBase: 0.62,
     xSpan: 4.4,
     yMin: 0.16,
     yMax: 3.0,
@@ -1221,9 +1337,9 @@ export async function createInauguralHall() {
   });
 
   const sanctumOrbs = createBokehSystem({
-    count: 48,
-    size: 0.155,
-    opacityBase: 0.34,
+    count: isMobile ? 20 : 38,
+    size: 0.165,
+    opacityBase: 0.42,
     xSpan: 3.4,
     yMin: 0.45,
     yMax: 2.75,
@@ -1237,44 +1353,42 @@ export async function createInauguralHall() {
     root,
     lampMountPosition,
     candleMountPosition,
-    update(time, dt, celebrationBoost = 0) {
-      floorReflector.material.uniforms.uStrength.value = 0.85 + celebrationBoost * 0.3;
+    update(time, dt, celebrationBoost = 0, glowBoost = 1.0) {
+      floorSheen.material.opacity = Math.min(1.0, (0.78 + celebrationBoost * 0.24) * glowBoost);
       windUniform.value = time;
 
-      mandalaAngle += dt * (0.28 + celebrationBoost * 0.16);
+      mandalaAngle += dt * (0.42 + celebrationBoost * 0.22);
       for (let i = 0; i < mandalaPivots.length; i++) {
         mandalaPivots[i].rotation.z = mandalaAngle;
       }
 
-      for (let i = 0; i < diyaFlames.length; i++) {
-        const fl = 0.9 + 0.15 * Math.sin(time * 7.8 + i * 1.3);
-        diyaFlames[i].scale.set(1, fl * (1 + celebrationBoost * 0.25), 1);
+      for (let i = 0; i < flameCoords.length; i++) {
+        const fl = 0.9 + 0.16 * Math.sin(time * 7.8 + i * 1.3);
+        flameDummy.position.copy(flameCoords[i]);
+        flameDummy.scale.set(1, fl * (1 + celebrationBoost * 0.28), 1);
+        flameDummy.updateMatrix();
+        diyaFlamesInstanced.setMatrixAt(i, flameDummy.matrix);
       }
+      diyaFlamesInstanced.instanceMatrix.needsUpdate = true;
+
+      sharedLanternHaloMat.opacity = Math.min(1.0, (0.82 + celebrationBoost * 0.24) * glowBoost);
       lanternHalos.forEach((sp, i) => {
-        const sc = 0.66 + celebrationBoost * 0.38 + 0.04 * Math.sin(time * 3.0 + i);
+        const sc = 0.74 + celebrationBoost * 0.42 + 0.04 * Math.sin(time * 3.0 + i);
         sp.scale.set(sc, sc, 1);
       });
+      sharedDiyaHaloMat.opacity = Math.min(1.0, (0.74 + celebrationBoost * 0.34) * glowBoost);
       diyaHalos.forEach((sp, i) => {
-        const sc = 0.24 + celebrationBoost * 0.16 + 0.03 * Math.sin(time * 5.2 + i * 1.1);
+        const sc = 0.27 + celebrationBoost * 0.18 + 0.03 * Math.sin(time * 5.2 + i * 1.1);
         sp.scale.set(sc, sc, 1);
-        sp.material.opacity = 0.64 + celebrationBoost * 0.34;
       });
-      hallLights.forEach((l, i) => {
-        l.intensity = 1.25 + celebrationBoost * 0.85 + 0.08 * Math.sin(time * 2.5 + i);
-      });
+      hallMainLight.intensity = 1.75 + celebrationBoost * 0.85 + 0.08 * Math.sin(time * 2.5);
+      sanctumLight.intensity = 0.80 + celebrationBoost * 0.45;
 
       godRays.update(time, celebrationBoost);
 
       for (const sys of [fineSparkles, sanctumOrbs]) {
-        sys.mat.opacity = Math.min(1, sys.opacityBase + celebrationBoost * 0.42);
-        const arr = sys.geo.attributes.position.array;
-        const riseRate = sys === fineSparkles ? 0.055 + celebrationBoost * 0.13 : 0.025 + celebrationBoost * 0.06;
-        for (let i = 0; i < sys.count; i++) {
-          arr[i * 3 + 1] += dt * riseRate;
-          arr[i * 3] += Math.sin(time * 0.85 + sys.phase[i]) * dt * 0.028;
-          if (arr[i * 3 + 1] > sys.yMax) arr[i * 3 + 1] = sys.yMin;
-        }
-        sys.geo.attributes.position.needsUpdate = true;
+        sys.mat.uniforms.uTime.value = time;
+        sys.mat.uniforms.uOpacity.value = Math.min(1.0, (sys.opacityBase + celebrationBoost * 0.42) * glowBoost);
       }
     },
   };

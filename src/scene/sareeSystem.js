@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { loadGLB, downgradePhysicalToStandard } from './gltfLoader.js';
 
 /**
  * Loads the Blender-crafted Saree Host character (`saree_host_blender.glb`) complete with
@@ -9,22 +8,7 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
  * and 72 lip-sync morph targets.
  */
 export async function loadSareeWoman(onProgress) {
-  const loader = new GLTFLoader();
-  const draco = new DRACOLoader();
-  draco.setDecoderPath('/draco/');
-  loader.setDRACOLoader(draco);
-  const gltf = await new Promise((resolve, reject) => {
-    loader.load(
-      '/models/saree_host_blender.glb',
-      resolve,
-      (xhr) => {
-        if (xhr.total && onProgress) {
-          onProgress(Math.round((xhr.loaded / xhr.total) * 100));
-        }
-      },
-      reject
-    );
-  });
+  const gltf = await loadGLB('/models/saree_host_blender.glb', onProgress);
 
   const model = gltf.scene;
   model.name = 'SareeHostWoman';
@@ -46,40 +30,36 @@ export async function loadSareeWoman(onProgress) {
       if (obj.morphTargetDictionary && obj.morphTargetInfluences) {
         morphMeshes.push(obj);
       }
-      const mats = Array.isArray(obj.material)
-        ? obj.material
-        : obj.material
-          ? [obj.material]
-          : [];
-      for (const mat of mats) {
-        if (!mat) continue;
-        // Disable KHR_materials_anisotropy when vertex tangents are missing so
-        // Three.js dFdx(vUv) cannot emit NaNs that UnrealBloomPass smears black.
-        if (mat.anisotropy && !obj.geometry?.attributes?.tangent) {
-          mat.anisotropy = 0;
-          mat.needsUpdate = true;
-        }
-        const matName = mat.name || '';
-        const hasTextureMap = Boolean(mat.map);
+      const convertMat = (mat) => {
+        if (!mat) return mat;
+        const std = downgradePhysicalToStandard(mat);
+        const matName = std.name || '';
+        const hasTextureMap = Boolean(std.map);
         if (obj.name.startsWith('Head_Mesh') || obj.name.startsWith('Body_')) {
-          mat.roughness = hasTextureMap ? Math.max(mat.roughness ?? 0.5, 0.48) : 0.54;
-          mat.envMapIntensity = 0.52;
+          std.roughness = hasTextureMap ? Math.max(std.roughness ?? 0.5, 0.48) : 0.54;
+          std.envMapIntensity = 0.52;
         }
         if (obj.name.startsWith('Teeth_Mesh')) {
-          mat.emissive = new THREE.Color('#2a1d1a');
-          mat.emissiveIntensity = 0.25;
+          std.emissive = new THREE.Color('#2a1d1a');
+          std.emissiveIntensity = 0.25;
         }
         if (matName === 'Arm_Skin_Matched_Mat') {
           if (!hasTextureMap) {
-            mat.color.set('#b47f66');
+            std.color.set('#b47f66');
           }
-          mat.roughness = 0.6;
-          mat.envMapIntensity = 0.34;
+          std.roughness = 0.6;
+          std.envMapIntensity = 0.34;
         }
         if (obj.name.startsWith('avaturn_hair') || matName.toLowerCase().includes('hair')) {
-          mat.roughness = 0.45;
-          mat.envMapIntensity = 0.38;
+          std.roughness = 0.45;
+          std.envMapIntensity = 0.38;
         }
+        return std;
+      };
+      if (Array.isArray(obj.material)) {
+        obj.material = obj.material.map(convertMat);
+      } else if (obj.material) {
+        obj.material = convertMat(obj.material);
       }
     }
   });
