@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { createRealisticFlame, getGlowHaloTexture } from './candleAndFlame.js';
 
 /**
@@ -13,6 +14,9 @@ export async function createKuthuVilakku() {
   const haloTex = getGlowHaloTexture();
 
   const loader = new GLTFLoader();
+  const draco = new DRACOLoader();
+  draco.setDecoderPath('/draco/');
+  loader.setDRACOLoader(draco);
   const gltf = await new Promise((resolve, reject) => {
     loader.load('/models/kuthu_vilakku_blender.glb', resolve, undefined, reject);
   });

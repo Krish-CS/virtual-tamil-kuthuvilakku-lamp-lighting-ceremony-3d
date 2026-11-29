@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { getGlowHaloTexture } from './candleAndFlame.js';
 
@@ -444,6 +445,9 @@ export async function createInauguralHall() {
 
   // 1. Load 360-degree Blender-crafted Dravidian Temple Hall
   const loader = new GLTFLoader();
+  const draco = new DRACOLoader();
+  draco.setDecoderPath('/draco/');
+  loader.setDRACOLoader(draco);
   const gltf = await new Promise((resolve, reject) => {
     loader.load('/models/temple_hall_blender.glb', resolve, undefined, reject);
   });
