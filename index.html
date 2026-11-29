@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Kuthu Vilakku — Inaugural Lamp Lighting Ceremony</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23290b10'/%3E%3Cpath d='M32 10c6 10 10 16 10 23a10 10 0 1 1-20 0c0-7 4-13 10-23z' fill='%23ffca4d'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <a href="#ceremony-stage" class="skip-link visually-hidden">Skip to ceremony stage</a>
+
+    <div class="ceremony-shell">
+      <header class="ceremony-header">
+        <div class="brand-badge">
+          <span class="diya-dot" aria-hidden="true"></span>
+          <div>
+            <h1>Inaugural Lamp Lighting Ceremony</h1>
+            <p class="subtitle-meta">Traditional Kuthu Vilakku Inauguration</p>
+          </div>
+        </div>
+
+        <nav class="toolbar" aria-label="Ceremony controls">
+          <button
+            type="button"
+            id="btn-audio"
+            class="ctrl-btn"
+            aria-pressed="false"
+            aria-label="Mute or unmute voice and ceremonial sound"
+          >
+            <span class="ctrl-icon" aria-hidden="true">🔊</span>
+            <span id="btn-audio-label">Sound On</span>
+          </button>
+          <button
+            type="button"
+            id="btn-replay"
+            class="ctrl-btn"
+            aria-label="Restart inaugural ceremony from the beginning"
+          >
+            <span class="ctrl-icon" aria-hidden="true">↺</span>
+            <span>Restart</span>
+          </button>
+        </nav>
+      </header>
+
+      <main id="ceremony-stage" tabindex="-1">
+        <canvas
+          id="webgl-canvas"
+          aria-label="Interactive 3D ceremonial hall, saree host, and brass Kuthu Vilakku lamp"
+        ></canvas>
+
+        <!-- Opening welcome gate (ensures browser speech & audio unlock cleanly) -->
+        <section
+          id="welcome-overlay"
+          class="welcome-overlay"
+          aria-labelledby="welcome-heading"
+        >
+          <div class="welcome-card">
+            <p class="ceremony-eyebrow">Auspicious Welcome</p>
+            <h2 id="welcome-heading">Lighting of the Kuthu Vilakku</h2>
+            <p class="welcome-desc">
+              Step into the decorated ceremonial hall. Our host will welcome you,
+              offer the sacred candle up close, and invite you to light all five
+              directions of the brass Kuthu Vilakku.
+            </p>
+            <button type="button" id="btn-start" class="primary-cta">
+              Begin Inaugural Ceremony
+            </button>
+          </div>
+        </section>
+
+        <!-- Interactive HUD -->
+        <div id="interaction-hud" class="interaction-hud" hidden>
+          <div class="prompt-pill" id="prompt-pill">
+            <span class="pulse-gem" aria-hidden="true"></span>
+            <span id="prompt-text">Touch or click the candle to grab it</span>
+          </div>
+
+          <div id="lamp-progress" class="lamp-progress" hidden>
+            <div class="lamp-progress-header">
+              <span>Kuthu Vilakku Directions Lit</span>
+              <span id="wicks-count">0 / 5</span>
+            </div>
+            <div class="wick-dots" aria-hidden="true">
+              <span class="wick-dot" data-wick="0"></span>
+              <span class="wick-dot" data-wick="1"></span>
+              <span class="wick-dot" data-wick="2"></span>
+              <span class="wick-dot" data-wick="3"></span>
+              <span class="wick-dot" data-wick="4"></span>
+            </div>
+          </div>
+
+          <div class="accessible-actions">
+            <button type="button" id="btn-grab-candle" class="action-cta" hidden>
+              Grab the Candle
+            </button>
+          </div>
+        </div>
+
+        <!-- Live ceremonial dialogue caption -->
+        <div class="caption-dock" aria-live="polite" aria-atomic="true">
+          <div id="caption-box" class="caption-box" hidden>
+            <span class="speaker-tag" id="speaker-tag">Host</span>
+            <p id="caption-text"></p>
+          </div>
+        </div>
+
+        <!-- Grand completion banner -->
+        <aside id="celebration-banner" class="celebration-banner" hidden aria-live="polite">
+          <p class="celebration-title">Kuthu Vilakku Illuminated in All Directions</p>
+          <p class="celebration-sub">
+            May this auspicious light fill the ceremonial hall with warmth, joy, and brilliance.
+          </p>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

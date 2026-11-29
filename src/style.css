@@ -1,0 +1,498 @@
+:root {
+  --bg-deep: #140709;
+  --surface-glass: rgba(34, 10, 14, 0.78);
+  --surface-border: rgba(245, 196, 105, 0.38);
+  --gold-bright: #ffd983;
+  --gold-warm: #e5a93c;
+  --text-primary: #fff7ea;
+  --text-muted: #e6cbb0;
+  --font-display: 'Cinzel', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-deep);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  overflow-wrap: break-word;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.skip-link:focus-visible {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  left: max(12px, env(safe-area-inset-left, 0px));
+  z-index: 100;
+  padding: 10px 16px;
+  background: var(--gold-bright);
+  color: #1f0a0c;
+  font-weight: 600;
+  border-radius: 8px;
+}
+
+.ceremony-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-block-size: 100dvb;
+}
+
+.ceremony-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 25;
+  display: flex;
+  align-items: safe center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding-block: max(12px, env(safe-area-inset-top, 0px)) 12px;
+  padding-inline: max(20px, env(safe-area-inset-left, 0px)) max(20px, env(safe-area-inset-right, 0px));
+  background: linear-gradient(180deg, rgba(16, 6, 8, 0.86) 0%, rgba(16, 6, 8, 0) 100%);
+  pointer-events: none;
+}
+
+.brand-badge,
+.toolbar {
+  pointer-events: auto;
+}
+
+.brand-badge {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-inline-size: 0;
+}
+
+.brand-badge > div {
+  min-inline-size: 0;
+}
+
+.diya-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff6d1, #ff9d1c 65%, #b84200 100%);
+  box-shadow: 0 0 14px rgba(255, 185, 65, 0.9);
+  flex-shrink: 0;
+}
+
+.ceremony-header h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(0.88rem, 1.5vw, 1.22rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--gold-bright);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+  text-wrap: balance;
+}
+
+.subtitle-meta {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+  text-wrap: pretty;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 40px;
+  padding: 8px 14px;
+  white-space: nowrap;
+  border-radius: 999px;
+  border: 1px solid var(--surface-border);
+  background: var(--surface-glass);
+  backdrop-filter: blur(10px);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+
+.ctrl-btn:hover {
+  background: rgba(65, 22, 28, 0.9);
+  border-color: var(--gold-bright);
+}
+
+.ctrl-btn:active {
+  transform: scale(0.97);
+}
+
+:where(button, a, [tabindex]):focus-visible {
+  outline: 3px solid var(--gold-bright);
+  outline-offset: 3px;
+}
+
+main {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+#webgl-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: default;
+}
+
+#webgl-canvas.candle-drag {
+  cursor: grab;
+}
+
+#webgl-canvas.candle-drag:active {
+  cursor: grabbing;
+}
+
+#webgl-canvas.candle-grab-ready {
+  cursor: pointer;
+}
+
+/* Welcome overlay */
+.welcome-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 45%, rgba(44, 14, 18, 0.72), rgba(12, 4, 6, 0.88));
+  backdrop-filter: blur(8px);
+}
+
+.welcome-overlay[hidden] {
+  display: none;
+}
+
+.welcome-card {
+  max-width: 500px;
+  width: 100%;
+  padding: 34px 30px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 217, 131, 0.42);
+  background: linear-gradient(155deg, rgba(46, 15, 20, 0.94), rgba(22, 7, 10, 0.96));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 226, 156, 0.2);
+  text-align: center;
+}
+
+.ceremony-eyebrow {
+  margin: 0 0 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold-warm);
+}
+
+.welcome-card h2 {
+  margin: 0 0 12px;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.8vw, 1.85rem);
+  color: var(--gold-bright);
+  line-height: 1.25;
+}
+
+.welcome-desc {
+  margin: 0 0 24px;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.primary-cta,
+.action-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 48px;
+  padding: 12px 26px;
+  border: 1px solid #ffe49c;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f3be57 0%, #d4891e 100%);
+  color: #210a0b;
+  font-family: var(--font-sans);
+  font-size: 0.96rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(235, 165, 52, 0.35);
+  transition: transform 0.18s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.primary-cta:hover,
+.action-cta:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.07);
+  box-shadow: 0 14px 32px rgba(255, 193, 74, 0.48);
+}
+
+/* Interaction HUD */
+.interaction-hud {
+  position: fixed;
+  top: 74px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: min(92vw, 540px);
+  pointer-events: none;
+}
+
+.interaction-hud.lamp-mode {
+  top: auto;
+  bottom: 22px;
+}
+
+.interaction-hud.offer-mode {
+  top: auto;
+  bottom: 108px;
+}
+
+.interaction-hud[hidden],
+.prompt-pill[hidden] {
+  display: none;
+}
+
+.prompt-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 217, 131, 0.5);
+  background: rgba(30, 10, 14, 0.84);
+  backdrop-filter: blur(10px);
+  color: var(--gold-bright);
+  font-size: 0.9rem;
+  font-weight: 500;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+
+.pulse-gem {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ffcf5c;
+  box-shadow: 0 0 10px #ffcf5c;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: softPulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes softPulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+.lamp-progress {
+  width: 100%;
+  max-width: 320px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--surface-border);
+  background: var(--surface-glass);
+  backdrop-filter: blur(10px);
+}
+
+.lamp-progress[hidden] {
+  display: none;
+}
+
+.lamp-progress-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.wick-dots {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.wick-dot {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 224, 160, 0.16);
+  border: 1px solid rgba(255, 217, 131, 0.25);
+  transition: background-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.wick-dot.lit {
+  background: linear-gradient(90deg, #ff9922, #ffe58f);
+  border-color: #fff3c4;
+  box-shadow: 0 0 12px rgba(255, 190, 68, 0.85);
+}
+
+.accessible-actions {
+  display: flex;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.action-cta {
+  min-block-size: 42px;
+  padding: 8px 18px;
+  font-size: 0.86rem;
+}
+
+.action-cta[hidden] {
+  display: none;
+}
+
+/* Subtitles */
+.caption-dock {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 22;
+  width: min(92vw, 660px);
+  pointer-events: none;
+}
+
+.caption-box {
+  padding: 14px 20px;
+  border-radius: 16px;
+  border: 1px solid var(--surface-border);
+  background: rgba(22, 8, 10, 0.86);
+  backdrop-filter: blur(10px);
+  text-align: center;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
+}
+
+.caption-box[hidden] {
+  display: none;
+}
+
+.speaker-tag {
+  display: inline-block;
+  margin-bottom: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold-warm);
+}
+
+.caption-box p {
+  margin: 0;
+  font-size: clamp(0.95rem, 1.5vw, 1.08rem);
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
+/* Completion Banner — sleek compact golden top pill tucked cleanly below header so 100% of floor Kolam remains unobstructed */
+.celebration-banner {
+  position: fixed;
+  top: max(72px, calc(60px + env(safe-area-inset-top, 0px)));
+  bottom: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 22;
+  width: min(92vw, 480px);
+  padding: 10px 18px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 224, 145, 0.56);
+  background: linear-gradient(155deg, rgba(52, 16, 20, 0.88), rgba(22, 7, 10, 0.90));
+  backdrop-filter: blur(12px);
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52), 0 0 26px rgba(255, 184, 56, 0.22);
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: bannerReveal 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@keyframes bannerReveal {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+.celebration-banner[hidden] {
+  display: none;
+}
+
+.celebration-title {
+  margin: 0 0 2px;
+  font-family: var(--font-display);
+  font-size: clamp(0.92rem, 1.3vw, 1.04rem);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--gold-bright);
+  text-wrap: balance;
+}
+
+.celebration-sub {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--text-muted);
+  text-wrap: pretty;
+}
+
+@media (pointer: coarse) {
+  .ctrl-btn {
+    min-block-size: 46px;
+    min-inline-size: 46px;
+    padding: 10px 16px;
+  }
+}
