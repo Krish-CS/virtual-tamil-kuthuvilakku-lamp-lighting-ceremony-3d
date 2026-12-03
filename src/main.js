@@ -277,11 +277,18 @@ const allAssetsPromise = Promise.all([
   kuthuVilakku?.setPrewarmVisible(true);
   camera.position.set(0.0, 1.52, 4.06);
   camera.lookAt(0.0, 0.96, -0.45);
+  camera.updateMatrixWorld(true);
   renderer.compile(scene, camera);
+  if (usePostBloom) {
+    composer.render(0.016);
+  } else {
+    renderer.render(scene, camera);
+  }
   kuthuVilakku?.setPrewarmVisible(false);
 
   camera.position.copy(camTargetPos);
   camera.lookAt(camTargetLook);
+  camera.updateMatrixWorld(true);
   currentLookAt.copy(camTargetLook);
   if (usePostBloom) {
     composer.render(0.016);
@@ -382,7 +389,7 @@ async function setPhase(nextPhase) {
     const standPos = hall?.candleMountPosition || DEFAULT_STAND_POS;
     candle.root.position.copy(standPos);
     candle.root.rotation.set(0, 0, 0);
-    candle.root.visible = true;
+    candle.setVisible(true);
 
     if (woman) {
       woman.model.visible = true;
@@ -413,20 +420,20 @@ async function setPhase(nextPhase) {
     const standPos = hall?.candleMountPosition || DEFAULT_STAND_POS;
     candle.root.position.copy(standPos);
     candle.root.rotation.set(0, 0, 0);
-    candle.root.visible = true;
+    candle.setVisible(true);
   } else if (nextPhase === PHASE.APPROACH) {
     walkCycle = 0;
     if (woman) {
       woman.model.visible = true;
     }
-    candle.root.visible = true;
+    candle.setVisible(true);
   } else if (nextPhase === PHASE.OFFER_CANDLE) {
     if (woman) {
       woman.model.visible = true;
       woman.model.position.set(-0.08, 0, 0.85);
       woman.model.rotation.y = 0.06;
     }
-    candle.root.visible = true;
+    candle.setVisible(true);
     canvas.classList.add('candle-grab-ready');
 
     interactionHud.hidden = false;
@@ -459,7 +466,7 @@ async function setPhase(nextPhase) {
     userCandleTarget.set(lp.x - 0.34, 0.665, lp.z + 0.38);
     candle.root.position.copy(userCandleTarget);
     candle.root.rotation.set(0, 0, 0);
-    candle.root.visible = true;
+    candle.setVisible(true);
     swirlNextUnlitWick();
   } else if (nextPhase === PHASE.CELEBRATION) {
     canvas.classList.remove('candle-drag', 'candle-grab-ready');
@@ -877,8 +884,10 @@ function animate() {
     }
   }
 
-  if (candle.root.visible) {
-    candle.update(now);
+  if (candle.isVisible) {
+    const candleFade =
+      currentPhase === PHASE.CELEBRATION ? Math.max(0, 1 - phaseElapsed / 0.25) : 1.0;
+    candle.update(now, candleFade);
   }
 
   const narrowPull = Math.min(1.15, Math.max(0, 1.55 - camera.aspect) * 0.92);
@@ -929,13 +938,13 @@ function animate() {
     camTargetPos.set(0.02, 1.45, 2.40 + narrowZoomPull);
     camTargetLook.set(-0.05, 1.33, 0.85);
   } else if (currentPhase === PHASE.CELEBRATION) {
-    // Gracefully retract the held candle during the first 0.25s instead of popping
-    if (candle.root.visible) {
+    // Gracefully retract the held candle during the first 0.25s without toggling its PointLight visibility
+    if (candle.isVisible) {
       if (phaseElapsed < 0.25) {
         candle.root.position.y -= dt * 0.9;
         candle.root.position.z += dt * 0.7;
       } else {
-        candle.root.visible = false;
+        candle.setVisible(false);
       }
     }
     celebrationZoomProgress = Math.min(1, celebrationZoomProgress + dt * 0.56);

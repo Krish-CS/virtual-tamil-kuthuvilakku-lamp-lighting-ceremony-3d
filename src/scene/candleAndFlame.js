@@ -132,6 +132,12 @@ export function createCeremonialCandle() {
   const root = new THREE.Group();
   root.name = 'CeremonialCandle';
 
+  // Separate visual group so hiding the candle never toggles PointLight.visible
+  // (toggling a light's world visibility forces Three.js to recompile all scene shaders).
+  const visuals = new THREE.Group();
+  visuals.name = 'CeremonialCandleVisuals';
+  root.add(visuals);
+
   const height = 0.19;
   const r = 0.0155;
   const profile = [
@@ -152,7 +158,7 @@ export function createCeremonialCandle() {
     emissive: new THREE.Color('#ff8e2b'),
     emissiveIntensity: 0.16,
   });
-  root.add(new THREE.Mesh(new THREE.LatheGeometry(profile, 22), waxMat));
+  visuals.add(new THREE.Mesh(new THREE.LatheGeometry(profile, 22), waxMat));
 
   // Brass grip cuff
   const cuff = new THREE.Mesh(
@@ -160,7 +166,7 @@ export function createCeremonialCandle() {
     new THREE.MeshStandardMaterial({ color: '#dba63e', metalness: 0.88, roughness: 0.24 })
   );
   cuff.position.y = 0.03;
-  root.add(cuff);
+  visuals.add(cuff);
 
   // Wick
   const wick = new THREE.Mesh(
@@ -168,7 +174,7 @@ export function createCeremonialCandle() {
     new THREE.MeshStandardMaterial({ color: '#24150e', emissive: '#ff6600', emissiveIntensity: 0.55 })
   );
   wick.position.y = height + 0.002;
-  root.add(wick);
+  visuals.add(wick);
 
   const flame = createRealisticFlame({
     height: 0.058,
@@ -178,15 +184,37 @@ export function createCeremonialCandle() {
     lightDistance: 2.4,
   });
   flame.group.position.y = height + 0.008;
-  root.add(flame.group);
+  visuals.add(flame.group);
+
+  // Keep the PointLight attached directly to root (always visible=true; intensity=0 when hidden)
+  if (flame.light) {
+    flame.light.position.y += flame.group.position.y;
+    root.add(flame.light);
+  }
+
+  let visualVisible = true;
 
   return {
     root,
     flame,
     flameTipLocal: new THREE.Vector3(0, height + 0.035, 0),
-    update(time) {
-      flame.update(time, 1.0);
-      waxMat.emissiveIntensity = 0.15 + 0.04 * Math.sin(time * 9.0);
+    get isVisible() {
+      return visualVisible;
+    },
+    setVisible(visible) {
+      visualVisible = Boolean(visible);
+      visuals.visible = visualVisible;
+      if (!visualVisible && flame.light) {
+        flame.light.intensity = 0;
+      }
+    },
+    update(time, fade = 1.0) {
+      if (!visualVisible) {
+        if (flame.light) flame.light.intensity = 0;
+        return;
+      }
+      flame.update(time, fade);
+      waxMat.emissiveIntensity = (0.15 + 0.04 * Math.sin(time * 9.0)) * fade;
     },
   };
 }

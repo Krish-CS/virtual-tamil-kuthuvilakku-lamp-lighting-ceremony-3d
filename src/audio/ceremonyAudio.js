@@ -44,41 +44,67 @@ export class CeremonyAudio {
     this._initVoices();
   }
 
+  _pickVoice() {
+    if (!('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (!voices.length) return null;
+
+    // Strictly restrict candidates to English voices so names like "Priya",
+    // "Aria", or "Female" never accidentally match Hindi/Tamil/French/other OS voices.
+    const enVoices = voices.filter(
+      (v) =>
+        /^en(?:[-_]|$)/i.test(v?.lang || '') &&
+        !/\b(hindi|tamil|telugu|kannada|malayalam|marathi|bengali|gujarati|punjabi|urdu)\b/i.test(
+          v?.name || ''
+        )
+    );
+    if (!enVoices.length) {
+      this.selectedVoice = null;
+      return null;
+    }
+
+    const preferredNames = [
+      'Heera',
+      'Neerja',
+      'Raveena',
+      'Isha',
+      'Kaveri',
+      'Priya',
+      'Google UK English Female',
+      'Google US English',
+      'Samantha',
+      'Victoria',
+      'Jenny',
+      'Aria',
+      'Libby',
+      'Sonia',
+      'Zira',
+      'Female',
+    ];
+    for (const name of preferredNames) {
+      const match = enVoices.find((v) =>
+        (v.name || '').toLowerCase().includes(name.toLowerCase())
+      );
+      if (match) {
+        this.selectedVoice = match;
+        return match;
+      }
+    }
+
+    this.selectedVoice =
+      enVoices.find((v) => /^en[-_]IN$/i.test(v.lang)) ||
+      enVoices.find((v) => /^en[-_]GB$/i.test(v.lang)) ||
+      enVoices.find((v) => /^en[-_]US$/i.test(v.lang)) ||
+      enVoices.find((v) => v.default) ||
+      enVoices[0];
+    return this.selectedVoice;
+  }
+
   _initVoices() {
     if (!('speechSynthesis' in window)) return;
-    const pickVoice = () => {
-      const voices = window.speechSynthesis.getVoices();
-      if (!voices.length) return;
-      const preferredNames = [
-        'Heera',
-        'Neerja',
-        'Raveena',
-        'Priya',
-        'Google UK English Female',
-        'Google US English',
-        'Samantha',
-        'Victoria',
-        'Jenny',
-        'Aria',
-        'Zira',
-        'Female',
-      ];
-      for (const name of preferredNames) {
-        const match = voices.find((v) =>
-          v.name.toLowerCase().includes(name.toLowerCase())
-        );
-        if (match) {
-          this.selectedVoice = match;
-          return;
-        }
-      }
-      this.selectedVoice =
-        voices.find((v) => v.lang.startsWith('en-IN')) ||
-        voices.find((v) => v.lang.startsWith('en')) ||
-        voices[0];
-    };
-    pickVoice();
-    window.speechSynthesis.addEventListener('voiceschanged', pickVoice);
+    const pick = () => this._pickVoice();
+    pick();
+    window.speechSynthesis.addEventListener('voiceschanged', pick);
   }
 
   unlock() {
@@ -175,9 +201,12 @@ export class CeremonyAudio {
     this._visemeRaf = requestAnimationFrame(tickVisemes);
 
     if (!this.muted && 'speechSynthesis' in window) {
+      if (!this.selectedVoice || !/^en(?:[-_]|$)/i.test(this.selectedVoice.lang || '')) {
+        this._pickVoice();
+      }
       const utter = new SpeechSynthesisUtterance(text);
       if (this.selectedVoice) utter.voice = this.selectedVoice;
-      utter.lang = this.selectedVoice?.lang || 'en-IN';
+      utter.lang = this.selectedVoice?.lang || 'en-US';
       utter.pitch = 1.12;
       utter.rate = 0.94;
       utter.volume = 1.0;
