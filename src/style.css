@@ -566,6 +566,53 @@ progress.loading-spinner:indeterminate {
   box-shadow: 0 14px 32px rgba(255, 193, 74, 0.48);
 }
 
+/* Non-blocking autoplay voice recovery pill */
+.unmute-banner-wrap {
+  position: fixed;
+  top: max(74px, calc(68px + env(safe-area-inset-top, 0px)));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 26;
+  max-width: calc(100vw - 24px);
+  pointer-events: none;
+}
+
+.unmute-hint-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 217, 131, 0.55);
+  background: rgba(34, 10, 14, 0.86);
+  backdrop-filter: blur(10px);
+  color: var(--gold-bright);
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0.015em;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.52), 0 0 18px rgba(255, 195, 75, 0.18);
+  animation: gentle-pulse 2.2s ease-in-out infinite;
+}
+
+.unmute-hint-pill[hidden] {
+  display: none;
+}
+
+@keyframes gentle-pulse {
+  0%, 100% {
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.52), 0 0 14px rgba(255, 195, 75, 0.18);
+  }
+  50% {
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.58), 0 0 24px rgba(255, 205, 95, 0.42);
+  }
+}
+
 /* Minimal Interaction HUD */
 .interaction-hud {
   position: fixed;
@@ -659,6 +706,15 @@ progress.loading-spinner:indeterminate {
 
   .interaction-hud {
     bottom: max(56px, calc(48px + env(safe-area-inset-bottom, 0px)));
+  }
+
+  .unmute-banner-wrap {
+    top: max(88px, calc(82px + env(safe-area-inset-top, 0px)));
+  }
+
+  .unmute-hint-pill {
+    padding: 7px 13px;
+    font-size: 0.74rem;
   }
 
   .krish-watermark {

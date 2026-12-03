@@ -36,12 +36,35 @@ export class CeremonyAudio {
     this.ctx = null;
     this.masterGain = null;
     this.muted = false;
+    this.unlocked = false;
     this.selectedVoice = null;
     this._activeTimer = null;
+    this._speakQueueTimer = null;
     this._visemeRaf = null;
     this._speaking = false;
+    this._currentUtterance = null;
+    this._lastCancelAt = -1000;
+    this._pendingBlockedSpeech = null;
+    this._pendingWelcomeBell = null;
+    this._autoplayBlocked = false;
+    this.onAutoplayBlockedChange = null;
     this._igniteNoiseBuf = null;
     this._initVoices();
+  }
+
+  hasUserActivation() {
+    return (
+      this.unlocked ||
+      Boolean(typeof navigator !== 'undefined' && navigator.userActivation?.hasBeenActive)
+    );
+  }
+
+  _setAutoplayBlocked(blocked) {
+    const next = Boolean(blocked);
+    if (this._autoplayBlocked !== next) {
+      this._autoplayBlocked = next;
+      this.onAutoplayBlockedChange?.(next);
+    }
   }
 
   _pickVoice() {
@@ -107,7 +130,15 @@ export class CeremonyAudio {
     window.speechSynthesis.addEventListener('voiceschanged', pick);
   }
 
-  unlock() {
+  unlock({ fromGesture = false } = {}) {
+    const allowed = fromGesture || this.hasUserActivation();
+    if (!allowed) {
+      return false;
+    }
+
+    this.unlocked = true;
+    this._setAutoplayBlocked(false);
+
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) {
@@ -117,9 +148,19 @@ export class CeremonyAudio {
         this.masterGain.connect(this.ctx.destination);
       }
     }
+
+    const flushUnlockedAudio = () => {
+      if (this._pendingWelcomeBell && !this.muted && this.ctx?.state === 'running') {
+        const bell = this._pendingWelcomeBell;
+        this._pendingWelcomeBell = null;
+        this.playTempleBell(bell.freq, bell.duration, bell.gain);
+      }
+    };
+
     if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+      this.ctx.resume().then(flushUnlockedAudio).catch(() => {});
     }
+
     if (this.ctx && !this._igniteNoiseBuf) {
       const bufSize = Math.floor(this.ctx.sampleRate * 0.32);
       const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
@@ -129,14 +170,38 @@ export class CeremonyAudio {
       }
       this._igniteNoiseBuf = buf;
     }
-    // Warm up speechSynthesis inside user gesture
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
+
+    if (this.ctx?.state === 'running') {
+      flushUnlockedAudio();
     }
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.resume?.();
+    }
+
+    // Replay any host line that was blocked waiting for the user's first tap/click
+    if (this._pendingBlockedSpeech && !this.muted) {
+      const pending = this._pendingBlockedSpeech;
+      this._pendingBlockedSpeech = null;
+      pending.onReplayStart?.();
+      this.speak(pending.text, {
+        onViseme: pending.onViseme,
+        onEnd: pending.onEnd,
+        onReplayStart: pending.onReplayStart,
+        fromGesture: true,
+      });
+    }
+
+    return true;
   }
 
   setMuted(muted) {
     this.muted = muted;
+    if (muted) {
+      this._pendingBlockedSpeech = null;
+      this._pendingWelcomeBell = null;
+      this._setAutoplayBlocked(false);
+    }
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(
         muted ? 0 : 0.7,
@@ -145,12 +210,21 @@ export class CeremonyAudio {
       );
     }
     if (muted && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+        this._lastCancelAt = performance.now();
+      }
     }
   }
 
   stopSpeech() {
     this._speaking = false;
+    this._pendingBlockedSpeech = null;
+    this._currentUtterance = null;
+    if (this._speakQueueTimer) {
+      clearTimeout(this._speakQueueTimer);
+      this._speakQueueTimer = null;
+    }
     if (this._activeTimer) {
       clearTimeout(this._activeTimer);
       this._activeTimer = null;
@@ -160,14 +234,17 @@ export class CeremonyAudio {
       this._visemeRaf = null;
     }
     if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+        this._lastCancelAt = performance.now();
+      }
     }
   }
 
   /**
    * Speaks a line with Web Speech API and drives syllable-level lip-sync visemes.
    */
-  speak(text, { onViseme, onEnd } = {}) {
+  speak(text, { onViseme, onEnd, onReplayStart, fromGesture = false } = {}) {
     this.stopSpeech();
     this._speaking = true;
 
@@ -181,6 +258,7 @@ export class CeremonyAudio {
       if (finished) return;
       finished = true;
       this._speaking = false;
+      this._currentUtterance = null;
       if (this._activeTimer) clearTimeout(this._activeTimer);
       if (this._visemeRaf) cancelAnimationFrame(this._visemeRaf);
       onViseme?.('viseme_sil', 0);
@@ -200,32 +278,66 @@ export class CeremonyAudio {
     };
     this._visemeRaf = requestAnimationFrame(tickVisemes);
 
+    const canSpeakNow = fromGesture || this.hasUserActivation();
+    const pendingPayload = { text, onViseme, onEnd, onReplayStart };
+
     if (!this.muted && 'speechSynthesis' in window) {
-      if (!this.selectedVoice || !/^en(?:[-_]|$)/i.test(this.selectedVoice.lang || '')) {
-        this._pickVoice();
-      }
-      const utter = new SpeechSynthesisUtterance(text);
-      if (this.selectedVoice) utter.voice = this.selectedVoice;
-      utter.lang = this.selectedVoice?.lang || 'en-US';
-      utter.pitch = 1.12;
-      utter.rate = 0.94;
-      utter.volume = 1.0;
-
-      utter.onboundary = (ev) => {
-        if (typeof ev.charIndex === 'number') {
-          const slice = text.slice(ev.charIndex).split(/\s+/)[0];
-          if (slice) currentWord = slice;
+      if (!canSpeakNow) {
+        // Browsers block speechSynthesis.speak() before the user's first gesture:
+        // queue this dialogue and surface a subtle tap-to-hear pill instead of dropping it silently.
+        this._pendingBlockedSpeech = pendingPayload;
+        this._setAutoplayBlocked(true);
+      } else {
+        if (!this.selectedVoice || !/^en(?:[-_]|$)/i.test(this.selectedVoice.lang || '')) {
+          this._pickVoice();
         }
-      };
+        const utter = new SpeechSynthesisUtterance(text);
+        if (this.selectedVoice) utter.voice = this.selectedVoice;
+        utter.lang = this.selectedVoice?.lang || 'en-US';
+        utter.pitch = 1.12;
+        utter.rate = 0.94;
+        utter.volume = 1.0;
 
-      utter.onend = () => {
-        setTimeout(finish, 180);
-      };
-      utter.onerror = () => {
-        // Let fallback timer finish gracefully so lip-sync still plays
-      };
+        this._currentUtterance = utter;
 
-      window.speechSynthesis.speak(utter);
+        utter.onstart = () => {
+          if (this._pendingBlockedSpeech === pendingPayload) {
+            this._pendingBlockedSpeech = null;
+          }
+          this._setAutoplayBlocked(false);
+        };
+
+        utter.onboundary = (ev) => {
+          if (typeof ev.charIndex === 'number') {
+            const slice = text.slice(ev.charIndex).split(/\s+/)[0];
+            if (slice) currentWord = slice;
+          }
+        };
+
+        utter.onend = () => {
+          setTimeout(finish, 180);
+        };
+        utter.onerror = (ev) => {
+          if (ev?.error === 'not-allowed' || ev?.error === 'audio-busy') {
+            this._pendingBlockedSpeech = pendingPayload;
+            this._setAutoplayBlocked(true);
+          }
+        };
+
+        const queueSpeak = () => {
+          if (!this._speaking || this._currentUtterance !== utter) return;
+          window.speechSynthesis.resume?.();
+          window.speechSynthesis.speak(utter);
+        };
+
+        // Avoid Chromium dropping utterances queued on the same tick immediately after cancel()
+        const sinceCancel = performance.now() - this._lastCancelAt;
+        if (sinceCancel < 60) {
+          this._speakQueueTimer = setTimeout(queueSpeak, 65);
+        } else {
+          queueSpeak();
+        }
+      }
     }
 
     // Guaranteed completion guard in case speechSynthesis is muted/blocked/missing
@@ -233,7 +345,13 @@ export class CeremonyAudio {
   }
 
   playTempleBell(baseFreq = 528, duration = 2.6, gainLevel = 0.16) {
-    if (!this.ctx || !this.masterGain || this.muted) return;
+    if (this.muted) return;
+    if (!this.ctx || this.ctx.state !== 'running') {
+      if (baseFreq === 528 && !this.hasUserActivation()) {
+        this._pendingWelcomeBell = { freq: baseFreq, duration, gain: gainLevel };
+      }
+      return;
+    }
     const now = this.ctx.currentTime;
     const partials = [
       { ratio: 1.0, amp: 1.0, dec: duration },
@@ -262,7 +380,7 @@ export class CeremonyAudio {
   }
 
   playWickIgnite(index) {
-    if (!this.ctx || !this.masterGain || this.muted) return;
+    if (!this.ctx || this.ctx.state !== 'running' || !this.masterGain || this.muted) return;
     const now = this.ctx.currentTime;
     // Soft warm flame whoosh via cached filtered noise buffer (zero runtime loop)
     if (this._igniteNoiseBuf) {

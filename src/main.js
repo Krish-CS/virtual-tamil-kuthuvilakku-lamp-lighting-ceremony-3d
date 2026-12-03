@@ -21,6 +21,7 @@ const loaderPercentEl = document.getElementById('loader-percent');
 const btnAudio = document.getElementById('btn-audio');
 const btnAudioLabel = document.getElementById('btn-audio-label');
 const btnReplay = document.getElementById('btn-replay');
+const btnUnmuteHint = document.getElementById('btn-unmute-hint');
 const interactionHud = document.getElementById('interaction-hud');
 const btnGrabCandle = document.getElementById('btn-grab-candle');
 
@@ -232,6 +233,29 @@ const hallPromise = createInauguralHall(
 });
 
 const audio = new CeremonyAudio();
+let welcomeVoiceHoldUntil = 0;
+
+audio.onAutoplayBlockedChange = (blocked) => {
+  if (btnUnmuteHint) {
+    btnUnmuteHint.hidden = !blocked || audio.muted;
+  }
+};
+
+function handleAudioUnlockGesture(ev) {
+  if (ev?.target?.closest?.('#btn-audio')) return;
+  if (audio.unlock({ fromGesture: true })) {
+    window.removeEventListener('pointerdown', handleAudioUnlockGesture, true);
+    window.removeEventListener('touchstart', handleAudioUnlockGesture, true);
+    window.removeEventListener('keydown', handleAudioUnlockGesture, true);
+  }
+}
+window.addEventListener('pointerdown', handleAudioUnlockGesture, { capture: true, passive: true });
+window.addEventListener('touchstart', handleAudioUnlockGesture, { capture: true, passive: true });
+window.addEventListener('keydown', handleAudioUnlockGesture, { capture: true, passive: true });
+
+btnUnmuteHint?.addEventListener('click', () => {
+  handleAudioUnlockGesture();
+});
 
 let woman = null;
 let animator = null;
@@ -304,20 +328,17 @@ const allAssetsPromise = Promise.all([
     ceremonyLoader.hidden = true;
   }, 420);
 
-  // Unlock audio automatically if permitted, plus bind first user gesture fallback
-  try {
-    audio.unlock();
-  } catch {
-    // Browser autoplay policy may wait for first gesture
+  // Unlock automatically only if browser user activation already exists (avoids console warnings)
+  if (audio.hasUserActivation()) {
+    try {
+      audio.unlock({ fromGesture: true });
+    } catch {
+      // Wait for user gesture
+    }
   }
-  const unlockOnGesture = () => {
-    audio.unlock();
-  };
-  window.addEventListener('pointerdown', unlockOnGesture, { once: true, passive: true });
-  window.addEventListener('keydown', unlockOnGesture, { once: true, passive: true });
 
   lastTime = performance.now() * 0.001;
-  setPhase(PHASE.WELCOME);
+  setPhase(PHASE.WELCOME, { fromGesture: audio.hasUserActivation() });
   animate();
 });
 
@@ -371,7 +392,7 @@ function attachCandleToHand(handBoneName = 'RightHand', blendAlpha = 1.0) {
   candle.root.rotation.set(0.03, 0, -0.03);
 }
 
-async function setPhase(nextPhase) {
+async function setPhase(nextPhase, { fromGesture = false } = {}) {
   if (nextPhase === PHASE.WELCOME && (!woman || !kuthuVilakku || !hall)) {
     await allAssetsPromise;
   }
@@ -385,6 +406,7 @@ async function setPhase(nextPhase) {
     btnGrabCandle.hidden = true;
     orbitControls.enabled = false;
     pickedUpCandle = false;
+    welcomeVoiceHoldUntil = 0;
 
     const standPos = hall?.candleMountPosition || DEFAULT_STAND_POS;
     candle.root.position.copy(standPos);
@@ -401,6 +423,10 @@ async function setPhase(nextPhase) {
       'Welcome, sir. Thank you for coming. Let us illuminate the auspicious lamp.';
     audio.playTempleBell(528, 2.4, 0.14);
     audio.speak(welcomeLine, {
+      fromGesture,
+      onReplayStart: () => {
+        welcomeVoiceHoldUntil = performance.now() * 0.001 + 6.4;
+      },
       onViseme: (v, strength) => {
         animator?.setViseme(v, strength);
       },
@@ -609,15 +635,17 @@ function checkDirectionalLighting(dt, now) {
 
 // Event listeners
 btnAudio.addEventListener('click', () => {
-  audio.unlock();
   const nextMuted = !audio.muted;
   audio.setMuted(nextMuted);
+  if (!nextMuted) {
+    audio.unlock({ fromGesture: true });
+  }
   btnAudio.setAttribute('aria-pressed', String(nextMuted));
   btnAudioLabel.textContent = nextMuted ? 'Sound Off' : 'Sound On';
 });
 
 btnReplay.addEventListener('click', () => {
-  audio.unlock();
+  audio.unlock({ fromGesture: true });
   audio.stopSpeech();
   if (pendingCelebrationTimer) {
     clearTimeout(pendingCelebrationTimer);
@@ -629,7 +657,7 @@ btnReplay.addEventListener('click', () => {
   }
   celebrationBoost = 0;
   targetLampRotY = 0;
-  setPhase(PHASE.WELCOME);
+  setPhase(PHASE.WELCOME, { fromGesture: true });
 });
 
 btnGrabCandle.addEventListener('click', tryGrabCandle);
@@ -899,7 +927,7 @@ function animate() {
   } else if (currentPhase === PHASE.WELCOME) {
     camTargetPos.set(0.06, 1.48, 2.72 + narrowPull * 0.85);
     camTargetLook.set(-0.26, 1.16, 0.14);
-    if (phaseElapsed >= 6.8) {
+    if (phaseElapsed >= 6.8 && performance.now() * 0.001 >= welcomeVoiceHoldUntil) {
       setPhase(PHASE.FETCH_CANDLE);
     }
   } else if (currentPhase === PHASE.FETCH_CANDLE) {
